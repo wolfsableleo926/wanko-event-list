@@ -124,6 +124,8 @@
       @media (min-width: 700px) { .cal-cell { min-height: 72px; padding: 4px 5px 5px; } }
       .cal-cell.other { background: var(--surface-warm); }
       .cal-cell.other .dnum { opacity: .45; }
+      .cal-cell.going-day { background: var(--persimmon-soft); }
+      .cal-cell.going-day .dnum { color: var(--persimmon-ink); font-weight: 700; }
       .cal-cell.selected { box-shadow: inset 0 0 0 2px var(--accent); background: var(--accent-soft); }
       .dnum { font-size: 14.5px; font-weight: 500; line-height: 1.2; padding-left: 2px; }
       .dnum.sun { color: var(--sun); } .dnum.sat { color: var(--sat); }
@@ -142,6 +144,9 @@
       .cnt-n.has-going { background: var(--persimmon); color: #fff; }
       @media (prefers-color-scheme: dark) { .cnt-n.has-going { color: #2a1503; } }
       .legend { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 8px; font-size: 11.5px; color: var(--dim); }
+      .legend-item { border: 1px solid transparent; background: none; color: inherit; font: inherit; padding: 2px 7px; border-radius: 999px; cursor: pointer; }
+      .legend-item.on { border-color: var(--accent); background: var(--accent-soft); font-weight: 700; }
+      .legend-check { color: var(--accent-ink); font-weight: 800; }
       .legend .sw { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 4px; vertical-align: -1px; }
 
       /* ---------- day panel ---------- */
@@ -611,13 +616,14 @@ function monthGridHTML(y, m) {
     const d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i);
     const k = keyOf(d), inM = d.getMonth() === m, dow = d.getDay();
     const evs = calMap.get(k) || [];
-    const cls = ["cal-cell", inM ? "" : "other", k === state.selected ? "selected" : ""].join(" ");
+    const hasGoingCell = evs.some((ev) => isGoingOn(gid(ev), k));
+    const cls = ["cal-cell", inM ? "" : "other", k === state.selected ? "selected" : "", hasGoingCell ? "going-day" : ""].join(" ");
     const dcls = ["dnum", dow === 0 ? "sun" : dow === 6 ? "sat" : "", k === todayKey ? "today" : ""].join(" ");
     html += '<button type="button" class="' + cls + '" data-date="' + k + '" aria-label="' + (d.getMonth() + 1) + "月" + d.getDate() + "日、" + evs.length + '件">';
     html += '<span class="' + dcls + '">' + d.getDate() + "</span>";
     if (evs.length) {
       const hasGoing = evs.some((ev) => isGoingOn(gid(ev), k));
-      html += '<span class="dots">' + evs.slice(0, 3).map((ev) => '<span class="dot" style="background:' + (isGoingOn(gid(ev), k) ? "var(--persimmon)" : (REGION_COLORS[ev.r] || "#8a8f84")) + '"></span>').join("") + "</span>";
+      html += '<span class="dots">' + evs.slice(0, 3).map((ev) => '<span class="dot" style="background:' + (REGION_COLORS[ev.r] || "#8a8f84") + '"></span>').join("") + "</span>";
       html += '<span class="cnt-n' + (hasGoing ? " has-going" : "") + '">' + evs.length + "件</span>";
     }
     html += "</button>";
@@ -876,6 +882,21 @@ function mountMapNow() {
   } catch (e) { fail(); }
 }
 
+/* ---------------- calendar legend (tap a region to filter) ---------------- */
+function renderLegend(counts) {
+  if (!counts) { counts = {}; for (const ev of allEvents()) counts[ev.r] = (counts[ev.r] || 0) + 1; }
+  $("legend").innerHTML = REGIONS.filter((r) => counts[r]).map((r) => {
+    const on = state.region === r;
+    return '<button type="button" class="legend-item' + (on ? " on" : "") + '" data-legend-region="' + r + '" aria-pressed="' + on + '"><span class="sw" style="background:' + REGION_COLORS[r] + '"></span>' + r + (on ? ' <span class="legend-check">✓</span>' : "") + "</button>";
+  }).join("");
+}
+$("legend").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-legend-region]");
+  if (!b) return;
+  state.region = state.region === b.dataset.legendRegion ? "" : b.dataset.legendRegion;
+  refresh();
+});
+
 /* ---------------- controls ---------------- */
 function buildChips() {
   const counts = {};
@@ -885,8 +906,7 @@ function buildChips() {
   const prefs = [...new Set(allEvents().map((e) => e.p))].sort((a, b) => PREFS.indexOf(a) - PREFS.indexOf(b));
   $("prefSel").innerHTML = '<option value="">すべての都道府県</option>' + prefs.map((p) => '<option value="' + p + '"' + (state.pref === p ? " selected" : "") + ">" + p + "</option>").join("");
   $("fPref").innerHTML = PREFS.map((p) => "<option>" + p + "</option>").join("");
-  $("legend").innerHTML = REGIONS.filter((r) => counts[r]).map((r) => '<span><span class="sw" style="background:' + REGION_COLORS[r] + '"></span>' + r + "</span>").join("") +
-    '<span><span class="sw" style="background:var(--persimmon)"></span>行く予定</span>';
+  renderLegend(counts);
 }
 $("regionChips").addEventListener("click", (e) => { const b = e.target.closest("[data-region]"); if (!b) return; state.region = b.dataset.region; refresh(); });
 $("prefSel").addEventListener("change", () => { state.pref = $("prefSel").value; refresh(); });
@@ -959,6 +979,7 @@ function refresh() {
   renderDayPanel();
   renderList(list);
   renderHot();
+  renderLegend();
   if (state.mapOpen) mountMapNow();
 }
 (function init() {
