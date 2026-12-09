@@ -162,6 +162,10 @@
       .day-empty { color: var(--dim); font-size: 14px; padding: 8px 0 2px; }
 
       /* ---------- buttons / controls ---------- */
+      .search-toggle {
+        width: 100%; margin-top: 12px; border: 1.5px solid var(--accent); border-radius: 999px;
+        background: var(--surface); color: var(--accent-ink); font-weight: 700; font-size: 15px; padding: 10px; cursor: pointer;
+      }
       .map-toggle {
         width: 100%; margin-top: 12px; border: 0; border-radius: 999px;
         background: var(--accent); color: #fff; font-weight: 800; font-size: 15px; padding: 10px;
@@ -169,6 +173,7 @@
       @media (prefers-color-scheme: dark) { .map-toggle { color: #14230e; } }
       #mapBox { height: 46vh; min-height: 280px; border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; margin-top: 10px; }
       .map-note { font-size: 12.5px; color: var(--dim); margin-top: 6px; }
+      .controls[hidden] { display: none; }
       .controls { margin-top: 16px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px; display: flex; flex-direction: column; gap: 12px; }
       .controls label.lbl { font-size: 13px; font-weight: 800; display: block; margin-bottom: 6px; }
       .search-in, select.sel, .form-in {
@@ -310,10 +315,6 @@
       </section>
 
       <!-- Selected day: full official names, all readable -->
-      <section class="day-panel" aria-label="選んだ日のイベント">
-        <h3 class="font-display"><span id="dayTitle">今日のイベント</span> <span class="cnt" id="dayCount"></span></h3>
-        <div class="day-list" id="dayList"></div>
-      </section>
 
       <!-- Map behind its button -->
       <button type="button" class="map-toggle" id="mapToggle" aria-expanded="false">🗺 地図で見る</button>
@@ -323,7 +324,8 @@
       </div>
 
       <!-- Controls below the calendar -->
-      <section class="controls" aria-label="絞り込みと並び替え">
+      <button type="button" class="search-toggle" id="searchToggle" aria-expanded="false">🔍 詳しく検索・絞り込み</button>
+      <section class="controls" id="controlsBox" aria-label="絞り込みと並び替え" hidden>
         <div>
           <label class="lbl" for="searchIn">🔍 イベント名・会場・地域で探す</label>
           <input class="search-in" id="searchIn" type="search" placeholder="例：ポメラニアン、横浜、マルシェ" autocomplete="off" />
@@ -669,22 +671,7 @@ $("nextMonth").addEventListener("click", () => { const tr = $("calTrack"); tr.cl
 $("thisMonth").addEventListener("click", () => { state.ym = { y: todayD.getFullYear(), m: todayD.getMonth() }; state.selected = todayKey; renderCalendar(); renderDayPanel(); });
 
 /* ---------------- selected-day panel (full names) ---------------- */
-function renderDayPanel() {
-  const evs = calMap.get(state.selected) || [];
-  $("dayTitle").textContent = fmtD(state.selected) + "のイベント";
-  $("dayCount").textContent = evs.length ? "全" + evs.length + "件" : "";
-  if (!evs.length) { $("dayList").innerHTML = '<p class="day-empty">この日のイベントはありません。</p>'; return; }
-  $("dayList").innerHTML = evs.map((ev) => {
-    const g = isGoingOn(gid(ev), state.selected);
-    const d = evDist(ev), dt = distText(d);
-    return '<div class="day-row" data-open="' + gid(ev) + '" role="button" tabindex="0">' +
-      '<span class="bar' + (g ? " going" : "") + '" style="--chip-c:' + (REGION_COLORS[ev.r] || "#8a8f84") + ";background:" + (g ? "var(--persimmon)" : (REGION_COLORS[ev.r] || "#8a8f84")) + '"></span>' +
-      '<span style="flex:1;min-width:0"><span class="nm">' + esc(ev.n) + (ev.mine ? "（自分の予定）" : "") + '</span><br>' +
-      '<span class="meta">' + esc(ev.v) + "・" + esc(ev.p) + (ev.t ? " ／ " + esc(ev.t) : "") + (dt ? " ／ 📍約" + dt : "") + (g ? ' ／ <b style="color:var(--persimmon-ink)">🎒 行く予定</b>' : "") + "</span></span></div>";
-  }).join("");
-}
-$("dayList").addEventListener("click", (e) => { const r = e.target.closest("[data-open]"); if (r) openDetail(r.dataset.open); });
-$("dayList").addEventListener("keydown", (e) => { if (e.key === "Enter") { const r = e.target.closest("[data-open]"); if (r) openDetail(r.dataset.open); } });
+function renderDayPanel() {}
 
 /* ---------------- event list ---------------- */
 function badgesHTML(ev) {
@@ -938,6 +925,13 @@ $("addForm").addEventListener("submit", (e) => {
 });
 
 /* ---------------- refresh / init ---------------- */
+$("searchToggle").addEventListener("click", () => {
+  const box = $("controlsBox");
+  const open = box.hidden;
+  box.hidden = !open;
+  $("searchToggle").setAttribute("aria-expanded", String(open));
+  $("searchToggle").textContent = open ? "🔍 詳しく検索・絞り込み（閉じる）" : "🔍 詳しく検索・絞り込み";
+});
 function refresh() {
   const list = filtered();
   calMap = eventsByDate(list);
