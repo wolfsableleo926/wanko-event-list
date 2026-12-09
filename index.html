@@ -194,6 +194,9 @@
         width: 100%; border: 1.5px dashed var(--accent); background: var(--accent-soft); color: var(--accent-ink);
         border-radius: 12px; font-weight: 800; padding: 10px; font-size: 15px;
       }
+      .hot-box { background: #fff7e8; border: 1.5px solid #f0b35c; border-radius: 14px; padding: 12px 12px 4px; margin: 18px 0 6px; }
+      .hot-title { font-size: 17px; margin: 0 0 10px; }
+      .hot-rank { display: inline-block; background: #e86a2c; color: #fff; font-weight: 700; font-size: 12px; border-radius: 999px; padding: 2px 9px; margin-bottom: 6px; }
       .more-btn {
         width: 100%; margin-top: 14px; border: 1.5px solid var(--accent); background: var(--surface); color: var(--accent-ink);
         border-radius: 12px; font-weight: 700; padding: 12px; font-size: 15px; cursor: pointer;
@@ -358,6 +361,10 @@
         <button type="button" class="add-btn" id="addBtn">＋ 行くイベントを追加（自分の予定）</button>
       </section>
 
+      <section id="hotBox" class="hot-box" hidden aria-label="話題のイベント">
+        <h2 class="hot-title font-display">🔥 話題のイベント TOP3</h2>
+        <div id="hotList"></div>
+      </section>
       <p class="list-count" id="listCount"></p>
       <section id="listBox" aria-label="イベント一覧"></section>
       <button type="button" class="more-btn" id="moreBtn" hidden>もっと見る</button>
@@ -706,6 +713,21 @@ function cardHTML(ev) {
     '<button type="button" class="act-btn" data-open="' + gid(ev) + '">詳細</button>' +
     "</div></article>";
 }
+const HOT_IDS = [51, 1, 2];
+function renderHot() {
+  const today = new Date(); const t = today.getFullYear() + "-" + String(today.getMonth() + 1).padStart(2, "0") + "-" + String(today.getDate()).padStart(2, "0");
+  const picks = HOT_IDS.map((id) => EVENTS.find((e) => e.id === id)).filter((ev) => ev && ev.e >= t);
+  const box = $("hotBox");
+  if (!picks.length) { box.hidden = true; return; }
+  box.hidden = false;
+  $("hotList").innerHTML = picks.map((ev, i) => '<div class="hot-item"><span class="hot-rank">' + (i + 1) + "位</span>" + cardHTML(ev) + "</div>").join("");
+}
+$("hotBox").addEventListener("click", (e) => {
+  const gb = e.target.closest("[data-going]"), fb = e.target.closest("[data-fav]"), ob = e.target.closest("[data-open]");
+  if (gb) toggleGoing(gb.dataset.going);
+  else if (fb) toggleFav(fb.dataset.fav);
+  else if (ob) openDetail(ob.dataset.open);
+});
 let lastListSig = "";
 function renderList(list) {
   const sig = [state.region, state.pref, state.q, state.goingOnly, state.favOnly, state.sort, state.radius].join("|");
@@ -922,6 +944,7 @@ function refresh() {
   renderCalendar();
   renderDayPanel();
   renderList(list);
+  renderHot();
   if (state.mapOpen) mountMapNow();
 }
 (function init() {
