@@ -326,6 +326,11 @@
 
       <!-- Selected day: full official names, all readable -->
 
+      <section class="day-panel" id="dayPanel" aria-label="選んだ日のイベント" hidden>
+        <h3 class="font-display"><span id="dayTitle">今日のイベント</span> <span class="cnt" id="dayCount"></span></h3>
+        <div class="day-list" id="dayList"></div>
+      </section>
+
       <!-- Map behind its button -->
       <button type="button" class="map-toggle" id="mapToggle" aria-expanded="false">🗺 地図で見る</button>
       <div id="mapWrap" hidden>
@@ -551,7 +556,7 @@ const state = {
   going: loadGoing(),
   favs: new Set(store.get("wankoPub.favs.v1", [])),
   myEvents: store.get("wankoPub.my.v1", []),
-  region: "", pref: "", q: "", goingOnly: false, favOnly: false,
+  regions: [], pref: "", q: "", goingOnly: false, favOnly: false,
   sort: "date", myLoc: null, radius: 0, listShown: 10,
   ym: null, selected: null, detailKey: null, mapOpen: false, mapMounted: false
 };
@@ -567,7 +572,7 @@ function evDist(ev) { if (!state.myLoc || ev.lat == null) return null; return ha
 function filtered() {
   const q = state.q.trim().toLowerCase();
   let list = allEvents().filter((ev) => {
-    if (state.region && ev.r !== state.region) return false;
+    if (state.regions.length && !state.regions.includes(ev.r)) return false;
     if (state.pref && ev.p !== state.pref) return false;
     if (state.goingOnly && !isGoing(gid(ev))) return false;
     if (state.favOnly && !state.favs.has(gid(ev))) return false;
@@ -675,6 +680,7 @@ function shiftMonth(dir, animateFrom) {
     const cell = e.target.closest(".cal-cell");
     if (!cell) return;
     state.selected = cell.dataset.date;
+    state.dayPicked = true;
     renderCalendar(); renderDayPanel(); markSelectedCell();
   });
 })();
@@ -684,7 +690,25 @@ $("nextMonth").addEventListener("click", () => { const tr = $("calTrack"); tr.cl
 $("thisMonth").addEventListener("click", () => { state.ym = { y: todayD.getFullYear(), m: todayD.getMonth() }; state.selected = todayKey; renderCalendar(); renderDayPanel(); });
 
 /* ---------------- selected-day panel (full names) ---------------- */
-function renderDayPanel() {}
+function renderDayPanel() {
+  const panel = $("dayPanel");
+  if (!state.dayPicked) { panel.hidden = true; return; }
+  panel.hidden = false;
+  const evs = calMap.get(state.selected) || [];
+  $("dayTitle").textContent = fmtD(state.selected) + "のイベント";
+  $("dayCount").textContent = evs.length ? "全" + evs.length + "件" : "";
+  if (!evs.length) { $("dayList").innerHTML = '<p class="day-empty">この日のイベントはありません。</p>'; return; }
+  $("dayList").innerHTML = evs.map((ev) => {
+    const g = isGoingOn(gid(ev), state.selected);
+    const d = evDist(ev), dt = distText(d);
+    return '<div class="day-row" data-open="' + gid(ev) + '" role="button" tabindex="0">' +
+      '<span class="bar' + (g ? " going" : "") + '" style="--chip-c:' + (REGION_COLORS[ev.r] || "#8a8f84") + ";background:" + (g ? "var(--persimmon)" : (REGION_COLORS[ev.r] || "#8a8f84")) + '"></span>' +
+      '<span style="flex:1;min-width:0"><span class="nm">' + esc(ev.n) + (ev.mine ? "（自分の予定）" : "") + '</span><br>' +
+      '<span class="meta">' + esc(ev.v) + "・" + esc(ev.p) + (ev.t ? " ／ " + esc(ev.t) : "") + (dt ? " ／ 📍約" + dt : "") + (g ? ' ／ <b style="color:var(--persimmon-ink)">🎒 行く予定</b>' : "") + "</span></span></div>";
+  }).join("");
+}
+$("dayList").addEventListener("click", (e) => { const r = e.target.closest("[data-open]"); if (r) openDetail(r.dataset.open); });
+$("dayList").addEventListener("keydown", (e) => { if (e.key === "Enter") { const r = e.target.closest("[data-open]"); if (r) openDetail(r.dataset.open); } });
 
 /* ---------------- event list ---------------- */
 function badgesHTML(ev) {
@@ -730,7 +754,7 @@ $("hotBox").addEventListener("click", (e) => {
 });
 let lastListSig = "";
 function renderList(list) {
-  const sig = [state.region, state.pref, state.q, state.goingOnly, state.favOnly, state.sort, state.radius].join("|");
+  const sig = [state.regions.join(","), state.pref, state.q, state.goingOnly, state.favOnly, state.sort, state.radius].join("|");
   if (sig !== lastListSig) { lastListSig = sig; state.listShown = 10; }
   const shown = list.slice(0, state.listShown);
   $("listCount").textContent = "イベント " + list.length + "件" + (state.sort === "distance" && state.myLoc ? "（現在地から近い順）" : "（日付順）") + (shown.length < list.length ? "／" + shown.length + "件を表示中" : "");
@@ -886,14 +910,15 @@ function mountMapNow() {
 function renderLegend(counts) {
   if (!counts) { counts = {}; for (const ev of allEvents()) counts[ev.r] = (counts[ev.r] || 0) + 1; }
   $("legend").innerHTML = REGIONS.filter((r) => counts[r]).map((r) => {
-    const on = state.region === r;
+    const on = state.regions.includes(r);
     return '<button type="button" class="legend-item' + (on ? " on" : "") + '" data-legend-region="' + r + '" aria-pressed="' + on + '"><span class="sw" style="background:' + REGION_COLORS[r] + '"></span>' + r + (on ? ' <span class="legend-check">✓</span>' : "") + "</button>";
   }).join("");
 }
 $("legend").addEventListener("click", (e) => {
   const b = e.target.closest("[data-legend-region]");
   if (!b) return;
-  state.region = state.region === b.dataset.legendRegion ? "" : b.dataset.legendRegion;
+  const r = b.dataset.legendRegion;
+  state.regions = state.regions.includes(r) ? state.regions.filter((x) => x !== r) : state.regions.concat(r);
   refresh();
 });
 
@@ -901,14 +926,14 @@ $("legend").addEventListener("click", (e) => {
 function buildChips() {
   const counts = {};
   for (const ev of allEvents()) counts[ev.r] = (counts[ev.r] || 0) + 1;
-  $("regionChips").innerHTML = ['<button type="button" class="fchip" data-region="" aria-pressed="' + (state.region === "") + '">すべて (' + allEvents().length + ")</button>"]
-    .concat(REGIONS.filter((r) => counts[r]).map((r) => '<button type="button" class="fchip" data-region="' + r + '" aria-pressed="' + (state.region === r) + '"><span class="dot" style="background:' + REGION_COLORS[r] + '"></span>' + r + " (" + counts[r] + ")</button>")).join("");
+  $("regionChips").innerHTML = ['<button type="button" class="fchip" data-region="" aria-pressed="' + (!state.regions.length) + '">すべて (' + allEvents().length + ")</button>"]
+    .concat(REGIONS.filter((r) => counts[r]).map((r) => '<button type="button" class="fchip" data-region="' + r + '" aria-pressed="' + (state.regions.includes(r)) + '"><span class="dot" style="background:' + REGION_COLORS[r] + '"></span>' + r + " (" + counts[r] + ")</button>")).join("");
   const prefs = [...new Set(allEvents().map((e) => e.p))].sort((a, b) => PREFS.indexOf(a) - PREFS.indexOf(b));
   $("prefSel").innerHTML = '<option value="">すべての都道府県</option>' + prefs.map((p) => '<option value="' + p + '"' + (state.pref === p ? " selected" : "") + ">" + p + "</option>").join("");
   $("fPref").innerHTML = PREFS.map((p) => "<option>" + p + "</option>").join("");
   renderLegend(counts);
 }
-$("regionChips").addEventListener("click", (e) => { const b = e.target.closest("[data-region]"); if (!b) return; state.region = b.dataset.region; refresh(); });
+$("regionChips").addEventListener("click", (e) => { const b = e.target.closest("[data-region]"); if (!b) return; const r = b.dataset.region; if (!r) state.regions = []; else state.regions = state.regions.includes(r) ? state.regions.filter((x) => x !== r) : state.regions.concat(r); buildChips(); refresh(); });
 $("prefSel").addEventListener("change", () => { state.pref = $("prefSel").value; refresh(); });
 $("searchIn").addEventListener("input", () => { state.q = $("searchIn").value; refresh(); });
 $("sortSel").addEventListener("change", () => {
