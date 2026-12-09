@@ -162,7 +162,12 @@
       .day-empty { color: var(--dim); font-size: 14px; padding: 8px 0 2px; }
 
       /* ---------- buttons / controls ---------- */
-      .search-toggle {
+            .map-loc-btn {
+        margin: 10px 0 8px; border: 1.5px solid var(--accent); border-radius: 999px;
+        background: var(--surface); color: var(--accent-ink); font-weight: 700; font-size: 14px; padding: 8px 16px; cursor: pointer;
+      }
+      .map-loc-status { font-size: 13px; color: var(--muted); margin-left: 8px; }
+.search-toggle {
         width: 100%; margin-top: 12px; border: 1.5px solid var(--accent); border-radius: 999px;
         background: var(--surface); color: var(--accent-ink); font-weight: 700; font-size: 15px; padding: 10px; cursor: pointer;
       }
@@ -319,6 +324,8 @@
       <!-- Map behind its button -->
       <button type="button" class="map-toggle" id="mapToggle" aria-expanded="false">🗺 地図で見る</button>
       <div id="mapWrap" hidden>
+        <button type="button" class="map-loc-btn" id="mapLocBtn">📍 現在地へ移動</button>
+        <span class="map-loc-status" id="mapLocStatus"></span>
         <div id="mapBox" role="img" aria-label="イベント会場の地図"></div>
         <p class="map-note" id="mapNote"></p>
       </div>
@@ -837,7 +844,19 @@ $("mapToggle").addEventListener("click", () => {
   $("mapWrap").hidden = !state.mapOpen;
   $("mapToggle").textContent = state.mapOpen ? "🗺 地図を閉じる" : "🗺 地図で見る";
   $("mapToggle").setAttribute("aria-expanded", String(state.mapOpen));
-  if (state.mapOpen) mountMapNow();
+  if (state.mapOpen) { mapCenter = null; mountMapNow(); }
+});
+let mapCenter = null;
+$("mapLocBtn").addEventListener("click", () => {
+  const go = (loc) => { mapCenter = { lat: loc.lat, lng: loc.lng }; $("mapLocStatus").textContent = ""; mountMapNow(); };
+  if (state.myLoc) { go(state.myLoc); return; }
+  if (!navigator.geolocation) { $("mapLocStatus").textContent = "このブラウザでは位置情報が使えませんでした。"; return; }
+  $("mapLocStatus").textContent = "位置情報を取得しています…";
+  navigator.geolocation.getCurrentPosition(
+    (pos) => { state.myLoc = { lat: pos.coords.latitude, lng: pos.coords.longitude }; go(state.myLoc); },
+    () => { $("mapLocStatus").textContent = "位置情報を取得できませんでした。ブラウザの許可設定をご確認ください。"; },
+    { timeout: 10000, maximumAge: 300000 }
+  );
 });
 function mountMapNow() {
   const list = filtered().filter((e) => e.lat != null);
@@ -851,6 +870,7 @@ function mountMapNow() {
     if (!window.HatchMaps || !HatchMaps.isMetaMapSupported().supported) { fail(); return; }
     const places = list.map((ev) => ({ label: ev.v, venue: ev.v, address: ev.a || undefined, locality: ev.c || undefined, region: ev.p, country: "日本", lat: ev.lat, lng: ev.lng }));
     const opts = { places, baseStyle: "light", onSelectPlace: (i) => { if (i != null && list[i]) openDetail(gid(list[i])); } };
+    if (mapCenter) { opts.center = mapCenter; opts.zoom = 12; }
     if (list.length <= 40) opts.marker = (_p, i, sel) => '<div class="pin' + (sel ? " pin--on" : "") + '">' + (i + 1) + "</div>";
     HatchMaps.mountMap(box, Object.assign(opts, { clientId: "artifact_web", onFatalError: fail }));
   } catch (e) { fail(); }
