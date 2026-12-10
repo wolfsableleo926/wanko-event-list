@@ -623,7 +623,7 @@ function setGoingDates(key, dates) {
   if (dates && dates.length) {
     state.going[key] = dates;
     const ev = findEv(key);
-    if (ev) { const w = store.get("wankoPub.went.v1", {}); w[key] = { id: ev.id, n: ev.n, s: ev.s, e: ev.e, t: ev.t || "", v: ev.v, p: ev.p, c: ev.c || "", r: ev.r, b: ev.b || "", mine: !!ev.mine }; store.set("wankoPub.went.v1", w); }
+    if (ev) { const w = store.get("wankoPub.went.v1", {}); w[key] = Object.assign({}, ev); store.set("wankoPub.went.v1", w); }
   } else {
     delete state.going[key];
     const w = store.get("wankoPub.went.v1", {}); if (w[key]) { delete w[key]; store.set("wankoPub.went.v1", w); }
@@ -708,7 +708,7 @@ function dedupedEvents() {
   return _dedupCache;
 }
 function allEvents() { return dedupedEvents().list.concat(state.myEvents); }
-function findEv(key) { return allEvents().find((e) => gid(e) === key) || null; }
+function findEv(key) { return allEvents().find((e) => gid(e) === key) || store.get("wankoPub.went.v1", {})[key] || null; }
 
 /* ---------------- filtering ---------------- */
 function evDist(ev) { if (!state.myLoc || ev.lat == null) return null; return haversine(state.myLoc.lat, state.myLoc.lng, ev.lat, ev.lng); }
@@ -1289,7 +1289,7 @@ function refresh() {
     state.favs = new Set([...state.favs].map((k) => idMap[k] || k));
     saveGoing(); saveFavs();
   }
-  for (const key of Object.keys(state.going)) { const ev = findEv(key); if (ev) { const w = store.get("wankoPub.went.v1", {}); if (!w[key]) { w[key] = { id: ev.id, n: ev.n, s: ev.s, e: ev.e, t: ev.t || "", v: ev.v, p: ev.p, c: ev.c || "", r: ev.r, b: ev.b || "", mine: !!ev.mine }; store.set("wankoPub.went.v1", w); } } }
+  for (const key of Object.keys(state.going)) { const ev = findEv(key); if (ev) { const w = store.get("wankoPub.went.v1", {}); w[key] = Object.assign({}, ev); store.set("wankoPub.went.v1", w); } }
   const garlandColors = ["#4c8c3f", "#e86a2c", "#7fb3d5", "#c79a3b", "#d96c85", "#3f9d8f", "#7c5cbf"];
   let g = "";
   for (let i = 0; i < 48; i++) g += '<polygon points="' + (i * 25) + ',0 ' + (i * 25 + 25) + ',0 ' + (i * 25 + 12.5) + ',13" fill="' + garlandColors[i % garlandColors.length] + '"/>';
