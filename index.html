@@ -92,6 +92,12 @@
       .history-btn { margin-left: auto; width: 42px; height: 42px; border-radius: 50%; border: 1px solid var(--border); background: var(--surface); color: var(--text); display: flex; align-items: center; justify-content: center; flex: none; }
       .history-btn svg { width: 22px; height: 22px; }
       .history-btn[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
+      .went-page { position: fixed; inset: 0; z-index: 40; background: var(--bg, #fbf9f3); overflow-y: auto; overscroll-behavior: contain; }
+      .went-head { position: sticky; top: 0; display: flex; align-items: center; gap: 10px; padding: calc(10px + env(safe-area-inset-top, 0px)) 14px 10px; background: var(--surface); border-bottom: 1px solid var(--border); }
+      .went-head h2 { font-size: 18px; margin: 0; }
+      .went-head .sub { font-size: 12px; color: var(--dim); margin: 0; }
+      .went-back { width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--border); background: var(--surface-warm); color: var(--text); font-size: 18px; flex: none; }
+      .went-body { padding: 14px; max-width: 720px; margin: 0 auto; }
       .garland { display: block; width: 100%; height: 13px; margin-top: 6px; }
 
       /* ---------- calendar ---------- */
@@ -471,6 +477,17 @@
         <p>「行く予定」「保存したイベント」「自分で追加した予定」は、あなたのブラウザの中だけに保存されます（他の人には見えません）。端末を変えたりブラウザのデータを消すと消えます。</p>
       </footer>
     </main>
+
+    <div class="went-page" id="wentPage" hidden>
+      <div class="went-head">
+        <button type="button" class="went-back" id="wentBack" aria-label="戻る">←</button>
+        <div>
+          <h2 class="font-display">行ったイベント</h2>
+          <p class="sub" id="wentSub"></p>
+        </div>
+      </div>
+      <div class="went-body" id="wentBody"></div>
+    </div>
 
     <div class="modal-veil" id="detailVeil" hidden>
       <div class="modal" role="dialog" aria-modal="true" aria-label="イベント詳細">
@@ -1086,7 +1103,18 @@ $("savedOnlyBtn").addEventListener("click", () => {
   refresh();
 });
 $("goingOnly").addEventListener("click", () => { state.goingOnly = !state.goingOnly; $("goingOnly").setAttribute("aria-pressed", String(state.goingOnly)); refresh(); });
-$("wentOnlyBtn").addEventListener("click", () => { state.wentOnly = !state.wentOnly; refresh(); if (state.wentOnly) $("listCount").scrollIntoView({ behavior: "smooth", block: "start" }); });
+function renderWentPage() {
+  const list = wentEvents();
+  $("wentSub").textContent = list.length ? list.length + "件（新しい順）" : "";
+  $("wentBody").innerHTML = list.length ? list.map((ev) => cardHTML(ev)).join("") : '<div class="empty-box">まだ行ったイベントの記録がありません。「行く予定」にしたイベントが終わると、ここに残ります。</div>';
+}
+$("wentOnlyBtn").addEventListener("click", () => { renderWentPage(); $("wentPage").hidden = false; $("wentPage").scrollTop = 0; });
+$("wentBack").addEventListener("click", () => { $("wentPage").hidden = true; });
+$("wentBody").addEventListener("click", (e) => {
+  const g = e.target.closest("[data-going]"); if (g) { toggleGoing(g.dataset.going); renderWentPage(); return; }
+  const f = e.target.closest("[data-fav]"); if (f) { toggleFav(f.dataset.fav); renderWentPage(); return; }
+  const card = e.target.closest("[data-card]"); if (card) openDetail(card.dataset.card);
+});
 $("favOnly").addEventListener("click", () => { state.favOnly = !state.favOnly; $("favOnly").setAttribute("aria-pressed", String(state.favOnly)); $("savedOnlyBtn").setAttribute("aria-pressed", String(state.favOnly)); refresh(); });
 
 /* ---------------- geolocation (used on this device only) ---------------- */
