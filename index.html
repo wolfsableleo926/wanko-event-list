@@ -244,7 +244,7 @@
       /* ---------- event list ---------- */
       .month-head { font-size: 17px; margin: 22px 0 8px; }
       .ev-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 12px; margin-bottom: 8px; }
-      .ev-card { position: relative; }
+      .ev-card { position: relative; cursor: pointer; }
       .ev-card h4 { padding-right: 40px; }
       .bm-btn {
         position: absolute; top: 4px; right: 4px; width: 38px; height: 38px; z-index: 2;
@@ -822,7 +822,7 @@ function badgesHTML(ev) {
 function cardHTML(ev) {
   const g = isGoing(gid(ev)), f = state.favs.has(gid(ev));
   const sd = parseD(ev.s);
-  return '<article class="ev-card">' +
+  return '<article class="ev-card" data-card="' + gid(ev) + '">' +
     '<button type="button" class="bm-btn' + (f ? " saved" : "") + '" data-fav="' + gid(ev) + '" aria-label="このイベントを保存"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="bm-path" d="M6 3h12v18l-6-4.5L6 21z"/></svg></button>' +
     '<div class="top"><div class="date-badge"><div class="md">' + (sd.getMonth() + 1) + "/" + sd.getDate() + '</div><div class="wd">' + WD[sd.getDay()] + "曜" + (ev.s !== ev.e ? "〜" : "") + '</div></div>' +
     '<div style="flex:1;min-width:0"><h4>' + esc(ev.n) + '</h4>' +
@@ -830,7 +830,7 @@ function cardHTML(ev) {
     '<div class="badges">' + badgesHTML(ev) + "</div></div></div>" +
     '<div class="ev-actions">' +
     '<button type="button" class="act-btn' + (g ? " going-on" : "") + '" data-going="' + gid(ev) + '">' + (g ? "🎒 行く予定 ✓" : "🎒 行く") + "</button>" +
-    '<button type="button" class="act-btn" data-open="' + gid(ev) + '">詳細</button>' +
+
     "</div></article>";
 }
 const HOT_IDS = [51, 1, 2];
@@ -843,10 +843,10 @@ function renderHot() {
   $("hotList").innerHTML = picks.map((ev, i) => '<div class="hot-item"><span class="hot-rank">' + (i + 1) + "位</span>" + cardHTML(ev) + "</div>").join("");
 }
 $("hotBox").addEventListener("click", (e) => {
-  const gb = e.target.closest("[data-going]"), fb = e.target.closest("[data-fav]"), ob = e.target.closest("[data-open]");
+  const gb = e.target.closest("[data-going]"), fb = e.target.closest("[data-fav]");
   if (gb) toggleGoing(gb.dataset.going);
   else if (fb) toggleFav(fb.dataset.fav);
-  else if (ob) openDetail(ob.dataset.open);
+  else { const card = e.target.closest("[data-card]"); if (card) openDetail(card.dataset.card); }
 });
 let lastListSig = "";
 function renderList(list) {
@@ -869,10 +869,10 @@ function renderList(list) {
 }
 $("moreBtn").addEventListener("click", () => { state.listShown += 10; refresh(); });
 $("listBox").addEventListener("click", (e) => {
-  const gb = e.target.closest("[data-going]"), fb = e.target.closest("[data-fav]"), ob = e.target.closest("[data-open]");
+  const gb = e.target.closest("[data-going]"), fb = e.target.closest("[data-fav]");
   if (gb) toggleGoing(gb.dataset.going);
   else if (fb) toggleFav(fb.dataset.fav);
-  else if (ob) openDetail(ob.dataset.open);
+  else { const card = e.target.closest("[data-card]"); if (card) openDetail(card.dataset.card); }
 });
 
 /* ---------------- toggles ---------------- */
