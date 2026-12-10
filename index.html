@@ -591,14 +591,58 @@ function saveGoing() { store.set("wankoPub.going.v2", state.going); }
 function saveRegions() { store.set("wankoPub.regions.v1", state.regions); }
 function saveFavs() { store.set("wankoPub.favs.v1", [...state.favs]); }
 function saveMy() { store.set("wankoPub.my.v1", state.myEvents); }
-function allEvents() { return EVENTS.concat(state.myEvents); }
+let _dedupCache = null;
+function dedupedEvents() {
+  if (_dedupCache) return _dedupCache;
+  const norm = (n) => (n || "").replace(/[\s　]/g, "").replace(/^['\u2019]/, "").toLowerCase();
+  const parent = EVENTS.map((_, i) => i);
+  const find = (x) => { while (parent[x] !== x) { parent[x] = parent[parent[x]]; x = parent[x]; } return x; };
+  const byKey = new Map();
+  EVENTS.forEach((ev, i) => {
+    const k = ev.s + "|" + ev.e + "|" + ev.v;
+    if (!byKey.has(k)) byKey.set(k, []);
+    byKey.get(k).push(i);
+  });
+  for (const idxs of byKey.values()) {
+    for (let a = 0; a < idxs.length; a++) for (let b = a + 1; b < idxs.length; b++) {
+      const na = norm(EVENTS[idxs[a]].n), nb = norm(EVENTS[idxs[b]].n);
+      if (na.length >= 4 && nb.length >= 4 && (na.includes(nb) || nb.includes(na))) {
+        const ra = find(idxs[a]), rb = find(idxs[b]);
+        if (ra !== rb) parent[ra] = rb;
+      }
+    }
+  }
+  const groups = new Map();
+  EVENTS.forEach((ev, i) => { const r = find(i); if (!groups.has(r)) groups.set(r, []); groups.get(r).push(ev); });
+  const idMap = {};
+  const out = [];
+  for (const g of groups.values()) {
+    if (g.length === 1) { out.push(g[0]); continue; }
+    const longest = g.reduce((a, b) => (norm(b.n).length > norm(a.n).length ? b : a));
+    const rep = g.find((ev) => HOT_IDS.includes(ev.id)) || longest;
+    const merged = Object.assign({}, rep);
+    merged.n = longest.n.replace(/^['\u2019]/, "");
+    for (const ev of g) {
+      if (ev === rep) continue;
+      idMap["e:" + ev.id] = "e:" + rep.id;
+      for (const k of ["t", "c", "a", "st", "fee", "d", "u", "src", "lat", "lng", "b"]) {
+        if ((merged[k] == null || merged[k] === "") && ev[k] != null && ev[k] !== "") merged[k] = ev[k];
+      }
+    }
+    out.push(merged);
+  }
+  out.sort((a, b) => a.id - b.id);
+  _dedupCache = { list: out, idMap };
+  return _dedupCache;
+}
+function allEvents() { return dedupedEvents().list.concat(state.myEvents); }
 function findEv(key) { return allEvents().find((e) => gid(e) === key) || null; }
 
 /* ---------------- filtering ---------------- */
 function evDist(ev) { if (!state.myLoc || ev.lat == null) return null; return haversine(state.myLoc.lat, state.myLoc.lng, ev.lat, ev.lng); }
 function filtered() {
   const q = state.q.trim().toLowerCase();
-  let list = allEvents().filter((ev) => {
+  let list = (state.regions.length ? allEvents() : []).filter((ev) => {
     if (state.regions.length && !state.regions.includes(ev.r)) return false;
     if (state.pref && ev.p !== state.pref) return false;
     if (state.goingOnly && !isGoing(gid(ev))) return false;
@@ -954,14 +998,14 @@ $("legend").addEventListener("click", (e) => {
 function buildChips() {
   const counts = {};
   for (const ev of allEvents()) counts[ev.r] = (counts[ev.r] || 0) + 1;
-  $("regionChips").innerHTML = ['<button type="button" class="fchip" data-region="" aria-pressed="' + (!state.regions.length) + '">すべて (' + allEvents().length + ")</button>"]
+  $("regionChips").innerHTML = ['<button type="button" class="fchip" data-region="" aria-pressed="' + (state.regions.length === REGIONS.filter((r) => counts[r]).length) + '">すべて (' + allEvents().length + ")</button>"]
     .concat(REGIONS.filter((r) => counts[r]).map((r) => '<button type="button" class="fchip" data-region="' + r + '" aria-pressed="' + (state.regions.includes(r)) + '"><span class="dot" style="background:' + REGION_COLORS[r] + '"></span>' + r + " (" + counts[r] + ")</button>")).join("");
   const prefs = [...new Set(allEvents().map((e) => e.p))].sort((a, b) => PREFS.indexOf(a) - PREFS.indexOf(b));
   $("prefSel").innerHTML = '<option value="">すべての都道府県</option>' + prefs.map((p) => '<option value="' + p + '"' + (state.pref === p ? " selected" : "") + ">" + p + "</option>").join("");
   $("fPref").innerHTML = PREFS.map((p) => "<option>" + p + "</option>").join("");
   renderLegend(counts);
 }
-$("regionChips").addEventListener("click", (e) => { const b = e.target.closest("[data-region]"); if (!b) return; const r = b.dataset.region; if (!r) state.regions = []; else state.regions = state.regions.includes(r) ? state.regions.filter((x) => x !== r) : state.regions.concat(r); saveRegions(); buildChips(); refresh(); });
+$("regionChips").addEventListener("click", (e) => { const b = e.target.closest("[data-region]"); if (!b) return; const r = b.dataset.region; if (!r) state.regions = REGIONS.filter((x) => allEvents().some((e) => e.r === x)); else state.regions = state.regions.includes(r) ? state.regions.filter((x) => x !== r) : state.regions.concat(r); saveRegions(); buildChips(); refresh(); });
 $("prefSel").addEventListener("change", () => { state.pref = $("prefSel").value; refresh(); });
 $("searchIn").addEventListener("input", () => { state.q = $("searchIn").value; refresh(); });
 $("sortSel").addEventListener("change", () => {
@@ -1075,12 +1119,20 @@ function refresh() {
 })();
 
 (function init() {
+  const idMap = dedupedEvents().idMap;
+  if (Object.keys(idMap).length) {
+    const ng = {};
+    for (const [k, v] of Object.entries(state.going)) ng[idMap[k] || k] = v;
+    state.going = ng;
+    state.favs = new Set([...state.favs].map((k) => idMap[k] || k));
+    saveGoing(); saveFavs();
+  }
   const garlandColors = ["#4c8c3f", "#e86a2c", "#7fb3d5", "#c79a3b", "#d96c85", "#3f9d8f", "#7c5cbf"];
   let g = "";
   for (let i = 0; i < 48; i++) g += '<polygon points="' + (i * 25) + ',0 ' + (i * 25 + 25) + ',0 ' + (i * 25 + 12.5) + ',13" fill="' + garlandColors[i % garlandColors.length] + '"/>';
   $("garland").innerHTML = g;
-  $("headSub").textContent = "全国のわんこイベント " + EVENTS.length + "件／" + DATA_UPDATED + "時点";
-  $("dataNote").textContent = "共通イベント一覧は " + DATA_UPDATED + " 時点の情報です（全" + EVENTS.length + "件）。新しいイベントが公式情報で確認でき次第、この一覧に追加して公開します。";
+  $("headSub").textContent = "全国のわんこイベント " + dedupedEvents().list.length + "件／" + DATA_UPDATED + "時点";
+  $("dataNote").textContent = "共通イベント一覧は " + DATA_UPDATED + " 時点の情報です（全" + dedupedEvents().list.length + "件）。新しいイベントが公式情報で確認でき次第、この一覧に追加して公開します。";
   buildChips();
   refresh();
 })();
