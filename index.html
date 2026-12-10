@@ -319,7 +319,7 @@
       @media (prefers-color-scheme: dark) { .save-btn { color: #14230e; } }
       .going-done { background: var(--accent); border-color: var(--accent); color: #fff; }
       .ev-card .ev-actions { justify-content: flex-end; }
-      .ev-card .ev-actions .act-btn { flex: 0 0 auto; min-width: 0; padding: 6px 20px; font-size: 13.5px; border-radius: 999px; }
+      .ev-card .ev-actions .act-btn { flex: 0 0 auto; min-width: 132px; padding: 6px 20px; font-size: 13.5px; border-radius: 999px; text-align: center; }
       @media (prefers-color-scheme: dark) { .going-done { color: #14230e; } }
       .del-btn { width: 100%; border: 1.5px solid var(--sun); background: var(--surface); color: var(--sun); border-radius: 12px; font-weight: 800; padding: 10px; margin-top: 8px; }
       .gdates { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; max-height: 44vh; overflow-y: auto; padding: 2px; }
@@ -436,6 +436,7 @@
           <option value="distance">現在地から近い順</option>
         </select>
         <button type="button" class="fchip" id="savedOnlyBtn" aria-pressed="false">🔖 保存したイベント</button>
+        <button type="button" class="fchip" id="wentOnlyBtn" aria-pressed="false">🎒 行ったイベント</button>
       </div>
       <p class="list-count" id="listCount"></p>
       <section id="listBox" aria-label="イベント一覧"></section>
@@ -596,7 +597,28 @@ function loadGoing() {
 }
 function isGoing(key) { const a = state.going[key]; return !!(a && a.length); }
 function isGoingOn(key, dk) { const a = state.going[key]; return !!a && a.indexOf(dk) >= 0; }
-function setGoingDates(key, dates) { if (dates && dates.length) state.going[key] = dates; else delete state.going[key]; saveGoing(); }
+function setGoingDates(key, dates) {
+  if (dates && dates.length) {
+    state.going[key] = dates;
+    const ev = findEv(key);
+    if (ev) { const w = store.get("wankoPub.went.v1", {}); w[key] = { id: ev.id, n: ev.n, s: ev.s, e: ev.e, t: ev.t || "", v: ev.v, p: ev.p, c: ev.c || "", r: ev.r, b: ev.b || "", mine: !!ev.mine }; store.set("wankoPub.went.v1", w); }
+  } else {
+    delete state.going[key];
+    const w = store.get("wankoPub.went.v1", {}); if (w[key]) { delete w[key]; store.set("wankoPub.went.v1", w); }
+  }
+  saveGoing();
+}
+function wentEvents() {
+  const today = new Date(); const t = today.getFullYear() + "-" + String(today.getMonth() + 1).padStart(2, "0") + "-" + String(today.getDate()).padStart(2, "0");
+  const snaps = store.get("wankoPub.went.v1", {});
+  const byKey = new Map();
+  for (const [key, ev] of Object.entries(snaps)) byKey.set(key, ev);
+  for (const ev of allEvents()) if (state.going[gid(ev)]) byKey.set(gid(ev), ev);
+  return [...byKey.entries()]
+    .filter(([key, ev]) => state.going[key] && ev.e < t)
+    .map(([, ev]) => ev)
+    .sort((a, b) => (a.s < b.s ? 1 : -1));
+}
 function goingSummary(ev) {
   const sel = state.going[gid(ev)] || [];
   if (!sel.length) return "";
@@ -610,7 +632,7 @@ const state = {
   favs: new Set(store.get("wankoPub.favs.v1", [])),
   myEvents: store.get("wankoPub.my.v1", []),
   regions: (() => { const v = store.get("wankoPub.regions.v1", null); return Array.isArray(v) ? v : ["関東"]; })(), pref: "", q: "", goingOnly: false, favOnly: false,
-  sort: "date", myLoc: null, radius: 0, listShown: 10,
+  sort: "date", myLoc: null, radius: 0, listShown: 10, wentOnly: false,
   ym: null, selected: null, detailKey: null, mapOpen: false, mapMounted: false
 };
 function gid(ev) { return (ev.mine ? "m:" : "e:") + ev.id; }
@@ -831,7 +853,7 @@ function cardHTML(ev) {
     '<p class="meta" style="margin:0">' + fmtRange(ev) + (ev.t ? " ／ " + esc(ev.t) : "") + "<br>" + esc(ev.v) + "（" + esc(ev.p) + (ev.c ? " " + esc(ev.c) : "") + "）</p>" +
     '<div class="badges">' + badgesHTML(ev) + "</div></div></div>" +
     '<div class="ev-actions">' +
-    '<button type="button" class="act-btn' + (g ? " going-on" : "") + '" data-going="' + gid(ev) + '">' + (g ? "🎒 行く予定 ✓" : "🎒 行く") + "</button>" +
+    '<button type="button" class="act-btn' + (g ? " going-on" : "") + '" data-going="' + gid(ev) + '">' + (g ? (ev.e < new Date().toISOString().slice(0, 10) ? "🎒 行った ✓" : "🎒 行く予定 ✓") : "🎒 行く") + "</button>" +
 
     "</div></article>";
 }
@@ -852,12 +874,15 @@ $("hotBox").addEventListener("click", (e) => {
 });
 let lastListSig = "";
 function renderList(list) {
-  const sig = [state.regions.join(","), state.pref, state.q, state.goingOnly, state.favOnly, state.sort, state.radius].join("|");
+  const sig = [state.regions.join(","), state.pref, state.q, state.goingOnly, state.favOnly, state.sort, state.radius, state.wentOnly].join("|");
   if (sig !== lastListSig) { lastListSig = sig; state.listShown = 10; }
   const shown = list.slice(0, state.listShown);
   $("listCount").textContent = "イベント " + list.length + "件" + (state.sort === "distance" && state.myLoc ? "（現在地から近い順）" : "（日付順）") + (shown.length < list.length ? "／" + shown.length + "件を表示中" : "");
   const sob = $("savedOnlyBtn");
   if (sob) { sob.textContent = "🔖 保存したイベント" + (state.favs.size ? "（" + state.favs.size + "件）" : ""); sob.setAttribute("aria-pressed", String(state.favOnly)); }
+  const wob = $("wentOnlyBtn");
+  if (wob) { const wn = wentEvents().length; wob.textContent = "🎒 行ったイベント" + (wn ? "（" + wn + "件）" : ""); wob.setAttribute("aria-pressed", String(state.wentOnly)); }
+  if (state.wentOnly) $("listCount").textContent = "行ったイベント " + list.length + "件（新しい順）";
   $("emptyBox").hidden = list.length > 0;
   const moreBtn = $("moreBtn");
   if (moreBtn) { moreBtn.hidden = shown.length >= list.length; moreBtn.textContent = "もっと見る（あと" + (list.length - shown.length) + "件）"; }
@@ -1056,6 +1081,7 @@ $("savedOnlyBtn").addEventListener("click", () => {
   refresh();
 });
 $("goingOnly").addEventListener("click", () => { state.goingOnly = !state.goingOnly; $("goingOnly").setAttribute("aria-pressed", String(state.goingOnly)); refresh(); });
+$("wentOnlyBtn").addEventListener("click", () => { state.wentOnly = !state.wentOnly; refresh(); });
 $("favOnly").addEventListener("click", () => { state.favOnly = !state.favOnly; $("favOnly").setAttribute("aria-pressed", String(state.favOnly)); $("savedOnlyBtn").setAttribute("aria-pressed", String(state.favOnly)); refresh(); });
 
 /* ---------------- geolocation (used on this device only) ---------------- */
@@ -1116,7 +1142,7 @@ function refresh() {
   calMap = eventsByDate(list);
   renderCalendar();
   renderDayPanel();
-  renderList(list);
+  renderList(state.wentOnly ? wentEvents() : list);
   renderHot();
   renderLegend();
   if (state.mapOpen) mountMapNow();
@@ -1229,6 +1255,7 @@ function refresh() {
     state.favs = new Set([...state.favs].map((k) => idMap[k] || k));
     saveGoing(); saveFavs();
   }
+  for (const key of Object.keys(state.going)) { const ev = findEv(key); if (ev) { const w = store.get("wankoPub.went.v1", {}); if (!w[key]) { w[key] = { id: ev.id, n: ev.n, s: ev.s, e: ev.e, t: ev.t || "", v: ev.v, p: ev.p, c: ev.c || "", r: ev.r, b: ev.b || "", mine: !!ev.mine }; store.set("wankoPub.went.v1", w); } } }
   const garlandColors = ["#4c8c3f", "#e86a2c", "#7fb3d5", "#c79a3b", "#d96c85", "#3f9d8f", "#7c5cbf"];
   let g = "";
   for (let i = 0; i < 48; i++) g += '<polygon points="' + (i * 25) + ',0 ' + (i * 25 + 25) + ',0 ' + (i * 25 + 12.5) + ',13" fill="' + garlandColors[i % garlandColors.length] + '"/>';
