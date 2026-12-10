@@ -812,9 +812,9 @@ function badgesHTML(ev) {
   h += '<span class="bdg">' + esc(ev.p) + "</span>";
   if (dt) h += '<span class="bdg dist">📍 約' + dt + "</span>";
   if (g) { h += '<span class="bdg going-b">🎒 行く予定</span>'; const gs = goingSummary(ev); if (gs && ev.s !== ev.e) h += '<span class="bdg going-b">' + esc(gs) + "に行く</span>"; }
-  if (f) h += '<span class="bdg">🔖 保存済み</span>';
   if (ev.mine) h += '<span class="bdg">自分の予定</span>';
   if (ev.b) h += '<span class="bdg">🐶 ' + esc(ev.b) + "</span>";
+  if (f) h += '<span class="bdg">🔖 保存済み</span>';
   return h;
 }
 function cardHTML(ev) {
