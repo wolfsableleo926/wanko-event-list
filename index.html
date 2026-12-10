@@ -143,7 +143,7 @@
       }
       .cnt-n.has-going { background: var(--persimmon); color: #fff; }
       @media (prefers-color-scheme: dark) { .cnt-n.has-going { color: #2a1503; } }
-      html, body { touch-action: manipulation; overscroll-behavior: none; }
+      html, body { touch-action: manipulation; }
       button, a, select, input { touch-action: manipulation; }
       .top-bar {
         position: relative; z-index: 40;
@@ -1134,12 +1134,13 @@ function refresh() {
     dy = e.touches[0].clientY - startY;
     if (dy > 8 && window.scrollY <= 0 && !blocked()) {
       pulling = true;
+      e.preventDefault();
       const p = Math.min(dy, 110);
       box.style.opacity = String(Math.min(1, p / 60));
       box.style.transform = "translate(-50%, " + (p - 56) + "px)";
       spinner.style.transform = "rotate(" + (dy * 3) + "deg)";
     }
-  }, { passive: true });
+  }, { passive: false });
   function end() {
     if (startY == null) return;
     const go = pulling && dy > TH && !blocked();
