@@ -1,6 +1,6 @@
 {
   "background_color": "#fbf9f3",
-  "description": "全国のわんこイベントをカレンダーで見られる公開版です。",
+  "description": "全国のわんこイベントをカレンダーで見られるアプリです。",
   "display": "standalone",
   "icons": [
     {
@@ -17,9 +17,9 @@
     }
   ],
   "lang": "ja",
-  "name": "わんこイベント一覧 公開版",
-  "scope": "../",
+  "name": "わんこイベント一覧",
+  "scope": "./",
   "short_name": "わんこイベント",
-  "start_url": "../",
+  "start_url": "./",
   "theme_color": "#4c8c3f"
 }
