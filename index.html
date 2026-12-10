@@ -637,7 +637,7 @@ function wentEvents() {
   for (const [key, ev] of Object.entries(snaps)) byKey.set(key, ev);
   for (const ev of allEvents()) if (state.going[gid(ev)]) byKey.set(gid(ev), ev);
   return [...byKey.entries()]
-    .filter(([key, ev]) => state.going[key] && ev.e < t)
+    .filter(([key, ev]) => state.going[key] && state.going[key].some((d) => d < t))
     .map(([, ev]) => ev)
     .sort((a, b) => (a.s < b.s ? 1 : -1));
 }
@@ -659,6 +659,14 @@ const state = {
 };
 function gid(ev) { return (ev.mine ? "m:" : "e:") + ev.id; }
 function isPastEv(ev) { const t = new Date(); const k = t.getFullYear() + "-" + String(t.getMonth() + 1).padStart(2, "0") + "-" + String(t.getDate()).padStart(2, "0"); return ev.e < k; }
+function todayStr() { const t = new Date(); return t.getFullYear() + "-" + String(t.getMonth() + 1).padStart(2, "0") + "-" + String(t.getDate()).padStart(2, "0"); }
+function hasPastGoing(ev) { const t = todayStr(); return (state.going[gid(ev)] || []).some((d) => d < t); }
+function hasFutureGoing(ev) { const t = todayStr(); return (state.going[gid(ev)] || []).some((d) => d >= t); }
+function goingBtnLabel(ev, g, long) {
+  if (isPastEv(ev)) return g ? "🎒 行った ✓" : (long ? "🎒 行った記録をつける" : "🎒 行った記録");
+  if (g && hasPastGoing(ev) && !hasFutureGoing(ev)) return "🎒 行った ✓";
+  return g ? "🎒 行く予定 ✓" : "🎒 行く";
+}
 function saveGoing() { store.set("wankoPub.going.v2", state.going); }
 function saveRegions() { store.set("wankoPub.regions.v1", state.regions); }
 function saveFavs() { store.set("wankoPub.favs.v1", [...state.favs]); }
@@ -847,7 +855,7 @@ function renderDayPanel() {
     return '<div class="day-row" data-open="' + gid(ev) + '" role="button" tabindex="0">' +
       '<span class="bar' + (g ? " going" : "") + '" style="--chip-c:' + (REGION_COLORS[ev.r] || "#8a8f84") + ";background:" + (g ? "var(--persimmon)" : (REGION_COLORS[ev.r] || "#8a8f84")) + '"></span>' +
       '<span style="flex:1;min-width:0"><span class="nm">' + esc(ev.n) + (ev.mine ? "（自分の予定）" : "") + '</span><br>' +
-      '<span class="meta">' + esc(ev.v) + "・" + esc(ev.p) + (ev.t ? " ／ " + esc(ev.t) : "") + (dt ? " ／ 📍約" + dt : "") + (g ? ' ／ <b style="color:var(--persimmon-ink)">🎒 ' + (isPastEv(ev) ? "行った" : "行く予定") + "</b>" : "") + "</span></span></div>";
+      '<span class="meta">' + esc(ev.v) + "・" + esc(ev.p) + (ev.t ? " ／ " + esc(ev.t) : "") + (dt ? " ／ 📍約" + dt : "") + (g ? ' ／ <b style="color:var(--persimmon-ink)">🎒 ' + (state.selected < todayStr() ? "行った" : "行く予定") + "</b>" : "") + "</span></span></div>";
   }).join("");
 }
 $("dayList").addEventListener("click", (e) => { const r = e.target.closest("[data-open]"); if (r) openDetail(r.dataset.open); });
@@ -861,7 +869,13 @@ function badgesHTML(ev) {
   h += '<span class="bdg">' + esc(ev.p) + "</span>";
   if (dt) h += '<span class="bdg dist">📍 約' + dt + "</span>";
   if (ev.b) h += '<span class="bdg">🐶 ' + esc(ev.b) + "</span>";
-  if (g) { const past = isPastEv(ev); h += '<span class="bdg going-b">🎒 ' + (past ? "行った" : "行く予定") + '</span>'; const gs = goingSummary(ev); if (gs && ev.s !== ev.e) h += '<span class="bdg going-b">' + esc(gs) + (past ? "に行った" : "に行く") + "</span>"; }
+  if (g) {
+    const t = todayStr(), sel = state.going[gid(ev)] || [];
+    const pastSel = sel.filter((d) => d < t), futSel = sel.filter((d) => d >= t);
+    const fmtSel = (arr) => arr.length <= 3 ? arr.map((dk) => { const d = parseD(dk); return (d.getMonth() + 1) + "/" + d.getDate(); }).join("・") : arr.length + "日分";
+    if (pastSel.length) { h += '<span class="bdg going-b">🎒 行った</span>'; if (ev.s !== ev.e) h += '<span class="bdg going-b">' + esc(fmtSel(pastSel)) + "に行った</span>"; }
+    if (futSel.length) { h += '<span class="bdg going-b">🎒 行く予定</span>'; if (ev.s !== ev.e) h += '<span class="bdg going-b">' + esc(fmtSel(futSel)) + "に行く</span>"; }
+  }
   if (ev.mine) h += '<span class="bdg">自分の予定</span>';
   if (f) h += '<span class="bdg">🔖 保存済み</span>';
   return h;
@@ -876,7 +890,7 @@ function cardHTML(ev) {
     '<p class="meta" style="margin:0">' + fmtRange(ev) + (ev.t ? " ／ " + esc(ev.t) : "") + "<br>" + esc(ev.v) + "（" + esc(ev.p) + (ev.c ? " " + esc(ev.c) : "") + "）</p>" +
     '<div class="badges">' + badgesHTML(ev) + "</div></div></div>" +
     '<div class="ev-actions">' +
-    '<button type="button" class="act-btn' + (g ? " going-on" : "") + '" data-going="' + gid(ev) + '">' + (isPastEv(ev) ? (g ? "🎒 行った ✓" : "🎒 行った記録") : (g ? "🎒 行く予定 ✓" : "🎒 行く")) + "</button>" +
+    '<button type="button" class="act-btn' + (g ? " going-on" : "") + '" data-going="' + gid(ev) + '">' + goingBtnLabel(ev, g, false) + "</button>" +
 
     "</div></article>";
 }
@@ -994,7 +1008,7 @@ function openDetail(key) {
     (ev.d ? '<p class="desc">' + esc(ev.d) + "</p>" : "") +
     (ev.memo ? '<p class="desc">メモ：' + esc(ev.memo) + "</p>" : "") +
     '<div class="ev-actions">' +
-    '<button type="button" class="act-btn' + (g ? " going-on" : "") + '" id="dGoing">' + (isPastEv(ev) ? (g ? "🎒 行った ✓" : "🎒 行った記録をつける") : (g ? "🎒 行く予定 ✓" : "🎒 行く")) + "</button>" +
+    '<button type="button" class="act-btn' + (g ? " going-on" : "") + '" id="dGoing">' + goingBtnLabel(ev, g, true) + "</button>" +
     '<button type="button" class="act-btn' + (f ? " fav-on" : "") + '" id="dFav">' + (f ? "🔖 保存済み ✓" : "🔖 保存する") + "</button></div>" +
     '<div class="links">' +
     (ev.u ? '<a href="' + esc(ev.u) + '" target="_blank" rel="noopener">公式・紹介ページを開く</a>' : "") +
