@@ -143,10 +143,10 @@
       }
       .cnt-n.has-going { background: var(--persimmon); color: #fff; }
       @media (prefers-color-scheme: dark) { .cnt-n.has-going { color: #2a1503; } }
-      html, body { touch-action: manipulation; }
+      html, body { touch-action: manipulation; overscroll-behavior: none; }
       button, a, select, input { touch-action: manipulation; }
       .top-bar {
-        position: sticky; top: 0; z-index: 40;
+        position: relative; z-index: 40;
         padding-top: env(safe-area-inset-top, 0px);
         background: #4a8a3d;
         box-shadow: 0 1px 4px rgba(30, 60, 20, .25);
@@ -334,7 +334,7 @@
     </style>
   </head>
   <body>
-    <div class="top-bar" role="banner"><img src="header.webp" alt="わんこイベント一覧" width="1600" height="309"></div>
+    <div class="top-bar" role="banner"><img src="header.webp" alt="わんこイベント一覧" width="1600" height="480"></div>
     <div id="ptrBox" aria-hidden="true"><div class="ptr-spinner" id="ptrSpinner"></div></div>
     <main>
       <header class="site-head">
@@ -813,9 +813,9 @@ function badgesHTML(ev) {
   let h = '<span class="bdg region" style="background:' + (REGION_COLORS[ev.r] || "#8a8f84") + '">' + esc(ev.r) + "</span>";
   h += '<span class="bdg">' + esc(ev.p) + "</span>";
   if (dt) h += '<span class="bdg dist">📍 約' + dt + "</span>";
+  if (ev.b) h += '<span class="bdg">🐶 ' + esc(ev.b) + "</span>";
   if (g) { h += '<span class="bdg going-b">🎒 行く予定</span>'; const gs = goingSummary(ev); if (gs && ev.s !== ev.e) h += '<span class="bdg going-b">' + esc(gs) + "に行く</span>"; }
   if (ev.mine) h += '<span class="bdg">自分の予定</span>';
-  if (ev.b) h += '<span class="bdg">🐶 ' + esc(ev.b) + "</span>";
   if (f) h += '<span class="bdg">🔖 保存済み</span>';
   return h;
 }
