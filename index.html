@@ -2,7 +2,7 @@
 <html lang="ja">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
     <meta name="color-scheme" content="light dark" />
     <meta name="theme-color" content="#fbf9f3" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#171c13" media="(prefers-color-scheme: dark)" />
@@ -143,6 +143,18 @@
       }
       .cnt-n.has-going { background: var(--persimmon); color: #fff; }
       @media (prefers-color-scheme: dark) { .cnt-n.has-going { color: #2a1503; } }
+      html, body { touch-action: manipulation; }
+      button, a, select, input { touch-action: manipulation; }
+      .top-bar {
+        position: sticky; top: 0; z-index: 40;
+        display: flex; align-items: center; justify-content: center; gap: 8px;
+        padding: calc(env(safe-area-inset-top, 0px) + 5px) 12px 5px;
+        background: linear-gradient(90deg, #3f7d33, #4c8c3f 40%, #3f7d33);
+        color: #fff; font-size: 12.5px; font-weight: 600; letter-spacing: .04em;
+        box-shadow: 0 1px 4px rgba(30, 60, 20, .25);
+      }
+      .top-bar-paw { font-size: 12px; }
+      .top-bar-flags { font-size: 10px; opacity: .9; }
       .legend { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 8px; font-size: 11.5px; color: var(--dim); }
       .legend-item { border: 1px solid transparent; background: none; color: inherit; font: inherit; padding: 2px 7px; border-radius: 999px; cursor: pointer; }
       .legend-item.on { border-color: var(--accent); background: var(--accent-soft); font-weight: 700; }
@@ -293,6 +305,7 @@
     </style>
   </head>
   <body>
+    <div class="top-bar" role="banner"><span class="top-bar-paw" aria-hidden="true">🐾</span><span class="top-bar-title">わんこイベント一覧</span><span class="top-bar-flags" aria-hidden="true">🚩🎪🚩</span></div>
     <main>
       <header class="site-head">
         <div class="paw-badge" aria-hidden="true">
@@ -556,12 +569,13 @@ const state = {
   going: loadGoing(),
   favs: new Set(store.get("wankoPub.favs.v1", [])),
   myEvents: store.get("wankoPub.my.v1", []),
-  regions: [], pref: "", q: "", goingOnly: false, favOnly: false,
+  regions: (() => { const v = store.get("wankoPub.regions.v1", null); return Array.isArray(v) ? v : ["関東"]; })(), pref: "", q: "", goingOnly: false, favOnly: false,
   sort: "date", myLoc: null, radius: 0, listShown: 10,
   ym: null, selected: null, detailKey: null, mapOpen: false, mapMounted: false
 };
 function gid(ev) { return (ev.mine ? "m:" : "e:") + ev.id; }
 function saveGoing() { store.set("wankoPub.going.v2", state.going); }
+function saveRegions() { store.set("wankoPub.regions.v1", state.regions); }
 function saveFavs() { store.set("wankoPub.favs.v1", [...state.favs]); }
 function saveMy() { store.set("wankoPub.my.v1", state.myEvents); }
 function allEvents() { return EVENTS.concat(state.myEvents); }
@@ -919,6 +933,7 @@ $("legend").addEventListener("click", (e) => {
   if (!b) return;
   const r = b.dataset.legendRegion;
   state.regions = state.regions.includes(r) ? state.regions.filter((x) => x !== r) : state.regions.concat(r);
+  saveRegions();
   refresh();
 });
 
@@ -933,7 +948,7 @@ function buildChips() {
   $("fPref").innerHTML = PREFS.map((p) => "<option>" + p + "</option>").join("");
   renderLegend(counts);
 }
-$("regionChips").addEventListener("click", (e) => { const b = e.target.closest("[data-region]"); if (!b) return; const r = b.dataset.region; if (!r) state.regions = []; else state.regions = state.regions.includes(r) ? state.regions.filter((x) => x !== r) : state.regions.concat(r); buildChips(); refresh(); });
+$("regionChips").addEventListener("click", (e) => { const b = e.target.closest("[data-region]"); if (!b) return; const r = b.dataset.region; if (!r) state.regions = []; else state.regions = state.regions.includes(r) ? state.regions.filter((x) => x !== r) : state.regions.concat(r); saveRegions(); buildChips(); refresh(); });
 $("prefSel").addEventListener("change", () => { state.pref = $("prefSel").value; refresh(); });
 $("searchIn").addEventListener("input", () => { state.q = $("searchIn").value; refresh(); });
 $("sortSel").addEventListener("change", () => {
