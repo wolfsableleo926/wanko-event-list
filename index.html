@@ -687,14 +687,16 @@ function dedupedEvents() {
   const find = (x) => { while (parent[x] !== x) { parent[x] = parent[parent[x]]; x = parent[x]; } return x; };
   const byKey = new Map();
   EVENTS.forEach((ev, i) => {
-    const k = ev.s + "|" + ev.e + "|" + ev.v;
+    const k = ev.s + "|" + ev.e;
     if (!byKey.has(k)) byKey.set(k, []);
     byKey.get(k).push(i);
   });
   for (const idxs of byKey.values()) {
     for (let a = 0; a < idxs.length; a++) for (let b = a + 1; b < idxs.length; b++) {
       const na = norm(EVENTS[idxs[a]].n), nb = norm(EVENTS[idxs[b]].n);
-      if (na.length >= 4 && nb.length >= 4 && (na.includes(nb) || nb.includes(na))) {
+      const va = norm(EVENTS[idxs[a]].v), vb = norm(EVENTS[idxs[b]].v);
+      const venueOk = va.length >= 4 && vb.length >= 4 && (va.includes(vb) || vb.includes(va));
+      if (venueOk && na.length >= 4 && nb.length >= 4 && (na.includes(nb) || nb.includes(na))) {
         const ra = find(idxs[a]), rb = find(idxs[b]);
         if (ra !== rb) parent[ra] = rb;
       }
@@ -710,6 +712,7 @@ function dedupedEvents() {
     const rep = g.find((ev) => HOT_IDS.includes(ev.id)) || longest;
     const merged = Object.assign({}, rep);
     merged.n = longest.n.replace(/^['\u2019]/, "");
+    merged.v = g.reduce((a, b) => ((b.v || "").length > (a.v || "").length ? b : a)).v;
     for (const ev of g) {
       if (ev === rep) continue;
       idMap["e:" + ev.id] = "e:" + rep.id;
