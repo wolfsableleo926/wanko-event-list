@@ -731,9 +731,11 @@ function findEv(key) { return allEvents().find((e) => gid(e) === key) || store.g
 
 /* ---------------- filtering ---------------- */
 function evDist(ev) { if (!state.myLoc || ev.lat == null) return null; return haversine(state.myLoc.lat, state.myLoc.lng, ev.lat, ev.lng); }
-function filtered() {
+function filtered(includePast) {
   const q = state.q.trim().toLowerCase();
+  const t = todayStr();
   let list = (state.regions.length ? allEvents() : []).filter((ev) => {
+    if (!includePast && ev.e < t && !state.favOnly && !state.goingOnly) return false;
     if (state.regions.length && !state.regions.includes(ev.r)) return false;
     if (state.pref && ev.p !== state.pref) return false;
     if (state.goingOnly && !isGoing(gid(ev))) return false;
@@ -1198,7 +1200,7 @@ $("searchToggle").addEventListener("click", () => {
 });
 function refresh() {
   const list = filtered();
-  calMap = eventsByDate(list);
+  calMap = eventsByDate(filtered(true));
   renderCalendar();
   renderDayPanel();
   renderList(state.wentOnly ? wentEvents() : list);
@@ -1319,7 +1321,7 @@ function refresh() {
   let g = "";
   for (let i = 0; i < 48; i++) g += '<polygon points="' + (i * 25) + ',0 ' + (i * 25 + 25) + ',0 ' + (i * 25 + 12.5) + ',13" fill="' + garlandColors[i % garlandColors.length] + '"/>';
   $("garland").innerHTML = g;
-  $("headSub").textContent = "全国のわんこイベント " + dedupedEvents().list.length + "件／" + DATA_UPDATED + "時点";
+  $("headSub").textContent = "全国のわんこイベント " + dedupedEvents().list.filter((e) => e.e >= todayStr()).length + "件／" + DATA_UPDATED + "時点";
   $("dataNote").textContent = "共通イベント一覧は " + DATA_UPDATED + " 時点の情報です（全" + dedupedEvents().list.length + "件）。新しいイベントが公式情報で確認でき次第、この一覧に追加して公開します。";
   buildChips();
   refresh();
