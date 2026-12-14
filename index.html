@@ -315,6 +315,11 @@
 
       /* ---------- modal ---------- */
       .modal-veil { position: fixed; inset: 0; background: rgb(0 0 0 / .5); z-index: 50; display: flex; align-items: flex-end; justify-content: center; }
+      .modal-veil:not([hidden]) { animation: veilFade .25s ease; }
+      .modal-veil:not([hidden]) .modal { animation: sheetUp .3s cubic-bezier(.32,.72,.35,1); }
+      @keyframes veilFade { from { background: rgb(0 0 0 / 0); } }
+      @keyframes sheetUp { from { transform: translateY(100%); } }
+      @media (prefers-reduced-motion: reduce) { .modal-veil:not([hidden]), .modal-veil:not([hidden]) .modal { animation: none; } }
       @media (min-width: 700px) { .modal-veil { align-items: center; } }
       .modal {
         background: var(--surface); color: var(--text); width: 100%; max-width: 620px;
@@ -1315,7 +1320,7 @@ function refresh() {
   const box = $("ptrBox"), spinner = $("ptrSpinner");
   let startY = null, pulling = false, dy = 0;
   const TH = 72;
-  function blocked() { return state.detailKey != null || state.mapOpen; }
+  function blocked() { return state.detailKey != null || state.mapOpen || !$("wentPage").hidden || [...document.querySelectorAll(".modal-veil")].some((v) => !v.hidden); }
   document.addEventListener("touchstart", (e) => {
     if (blocked() || window.scrollY > 0 || e.touches.length !== 1) { startY = null; return; }
     startY = e.touches[0].clientY; dy = 0; pulling = false;
