@@ -717,7 +717,9 @@ function dedupedEvents() {
     const na = norm(ea.n), nb = norm(eb.n);
     const va = norm(ea.v), vb = norm(eb.v);
     const venueOk = va.length >= 4 && vb.length >= 4 && (va.includes(vb) || vb.includes(va));
-    if (venueOk && na.length >= 4 && nb.length >= 4 && (na.includes(nb) || nb.includes(na))) {
+    const stripNo = (n) => n.replace(/第\d+回/g, "");
+    const sameName = stripNo(na) === stripNo(nb) && stripNo(na).length >= 6 && ea.p === eb.p;
+    if ((venueOk || sameName) && na.length >= 4 && nb.length >= 4 && (na.includes(nb) || nb.includes(na))) {
       const ra = find(a), rb = find(b);
       if (ra !== rb) parent[ra] = rb;
     }
