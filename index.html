@@ -450,7 +450,6 @@
             <button type="button" class="fchip" id="favOnly" aria-pressed="false">🔖 保存したイベントだけ</button>
           </div>
         </div>
-        <button type="button" class="add-btn" id="addBtn">＋ 行くイベントを追加（自分の予定）</button>
       </section>
 
       <section id="hotBox" class="hot-box" hidden aria-label="話題のイベント">
@@ -495,7 +494,7 @@
       <footer>
         <p id="dataNote"></p>
         <p>イベント情報は Instagram @wanko_nowa / @flaffy.me などの紹介と、主催者・会場の公式情報で確認できたものを載せています。日程や内容は変わることがあるので、お出かけ前に公式情報もご確認ください。</p>
-        <p>「行く予定」「保存したイベント」「自分で追加した予定」は、あなたのブラウザの中だけに保存されます（他の人には見えません）。端末を変えたりブラウザのデータを消すと消えます。</p>
+        <p>「行く予定」「保存したイベント」は、あなたのブラウザの中だけに保存されます（他の人には見えません）。端末を変えたりブラウザのデータを消すと消えます。</p>
       </footer>
     </main>
 
@@ -520,27 +519,6 @@
         <div class="modal-wrap">
           <button type="button" class="x-btn" id="detailClose" aria-label="閉じる">✕</button>
           <div id="detailBody"></div>
-        </div>
-      </div>
-    </div>
-
-    <div class="modal-veil" id="addVeil" hidden>
-      <div class="modal" role="dialog" aria-modal="true" aria-label="行くイベントを追加">
-        <div class="modal-wrap">
-          <button type="button" class="x-btn" id="addClose" aria-label="閉じる">✕</button>
-          <h3 class="font-display" style="margin:0 34px 4px 0;font-size:19px">行くイベントを追加</h3>
-          <p style="font-size:13px;color:var(--dim);margin:0">一覧にないイベントを自分の予定として登録できます。この端末のブラウザにだけ保存されます。</p>
-          <form class="form-grid" id="addForm">
-            <div><label for="fName">イベント名 *</label><input class="form-in" id="fName" required /></div>
-            <div class="form-2col">
-              <div><label for="fStart">開始日 *</label><input class="form-in" id="fStart" type="date" required /></div>
-              <div><label for="fEnd">終了日</label><input class="form-in" id="fEnd" type="date" /></div>
-            </div>
-            <div><label for="fVenue">会場 *</label><input class="form-in" id="fVenue" required /></div>
-            <div><label for="fPref">都道府県</label><select class="form-in" id="fPref"></select></div>
-            <div><label for="fMemo">メモ</label><input class="form-in" id="fMemo" /></div>
-            <button type="submit" class="save-btn">追加する</button>
-          </form>
         </div>
       </div>
     </div>
@@ -748,10 +726,10 @@ function evDist(ev) { if (!state.myLoc || ev.lat == null) return null; return ha
 function filtered(includePast) {
   const q = state.q.trim().toLowerCase();
   const t = todayStr();
-  let list = (state.regions.length ? allEvents() : []).filter((ev) => {
+  let list = (state.regions.length || q ? allEvents() : []).filter((ev) => {
     if (!includePast && ev.e < t && !state.favOnly && !state.goingOnly) return false;
-    if (state.regions.length && !state.regions.includes(ev.r)) return false;
-    if (state.pref && ev.p !== state.pref) return false;
+    if (!q && state.regions.length && !state.regions.includes(ev.r)) return false;
+    if (!q && state.pref && ev.p !== state.pref) return false;
     if (state.goingOnly && !isGoing(gid(ev))) return false;
     if (state.favOnly && !state.favs.has(gid(ev))) return false;
     if (state.radius && state.myLoc) { const d = evDist(ev); if (d == null || d > state.radius) return false; }
@@ -1248,26 +1226,7 @@ function buildRadius() {
 $("radiusChips").addEventListener("click", (e) => { const b = e.target.closest("[data-radius]"); if (!b) return; state.radius = Number(b.dataset.radius); buildRadius(); refresh(); });
 
 /* ---------------- add my event ---------------- */
-$("addBtn").addEventListener("click", () => { $("addVeil").hidden = false; });
-$("addClose").addEventListener("click", () => { $("addVeil").hidden = true; });
-$("addVeil").addEventListener("click", (e) => { if (e.target === $("addVeil")) $("addVeil").hidden = true; });
-$("addForm").addEventListener("submit", (e) => {
-  e.preventDefault();
-  const pref = $("fPref").value || "東京都";
-  const ev = {
-    id: "u" + Date.now(), mine: true,
-    n: $("fName").value.trim(), s: $("fStart").value, e: $("fEnd").value || $("fStart").value,
-    v: $("fVenue").value.trim(), p: pref, r: PREF_REGION[pref] || "その他",
-    memo: $("fMemo").value.trim() || undefined
-  };
-  if (!ev.n || !ev.s || !ev.v) return;
-  if (ev.e < ev.s) ev.e = ev.s;
-  state.myEvents.push(ev); saveMy();
-  $("addVeil").hidden = true; e.target.reset();
-  state.selected = ev.s;
-  const d = parseD(ev.s); state.ym = { y: d.getFullYear(), m: d.getMonth() };
-  buildChips(); refresh();
-});
+
 
 /* ---------------- refresh / init ---------------- */
 $("searchToggle").addEventListener("click", () => {
