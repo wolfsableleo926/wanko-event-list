@@ -104,6 +104,8 @@
       .chg-date { font-size: 13px; color: var(--dim); margin: 18px 2px 6px; }
       .chg-date:first-child { margin-top: 2px; }
       .chg-item { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; margin-bottom: 8px; font-size: 14px; line-height: 1.55; }
+      .chg-item[data-chg] { cursor: pointer; display: flex; align-items: center; gap: 8px; }
+      .chg-item[data-chg]::after { content: "›"; margin-left: auto; color: var(--dim); font-size: 18px; }
       .garland { display: block; width: 100%; height: 13px; margin-top: 6px; }
 
       /* ---------- calendar ---------- */
@@ -919,7 +921,7 @@ function cardHTML(ev) {
     "</div></article>";
 }
 const HOT_IDS = [80, 1, 96];
-const CHANGELOG = [{"d": "2026-12-14", "items": ["ワンタイムマルシェ（深北緑地）を追加", "わんちゃんと楽しめるマルシェ（ロクハ公園・春）を追加", "ボステリ＆チワワ学園を追加", "終わったイベントを一覧・地図から外すようにしました"]}, {"d": "2026-12-13", "items": ["フレブルの登校日 in 結を追加", "丹沢わんダフルすくエア2027を追加", "湘南わんダフルすくエア2027を追加", "わんわんマルシェ in KOBEメリケンパークを追加"]}, {"d": "2026-12-12", "items": ["新春ドッグ2027、犬っこまつり2027、Log-in LOVE PET FESTA -vol.28-、Pekingese MEET UP、Corgi Festival、みのおわんわんモール、わんダフルフェス（福井・しいのき・越後）、Shiba Festival、Boston Terrier Festival など11件を追加"]}, {"d": "2026-12-11", "items": ["Pug MEET UP 2027、Schnauzer MEET UP 2027、Papillon MEET UP 2027、Shetland Sheepdog MEET UP 2027、Pomeranian MEET UP 2027 を追加"]}, {"d": "2026-12-10", "items": ["新宿わん博 mini を追加"]}];
+const CHANGELOG = [{"d": "2026-12-14", "items": [{"t": "ワンタイムマルシェ（深北緑地）を追加", "id": 287}, {"t": "わんちゃんと楽しめるマルシェ（ロクハ公園・春）を追加", "id": 288}, {"t": "ボステリ＆チワワ学園を追加", "id": 289}, {"t": "終わったイベントを一覧・地図から外すようにしました"}]}, {"d": "2026-12-13", "items": [{"t": "フレブルの登校日 in 結を追加", "id": 283}, {"t": "丹沢わんダフルすくエア2027を追加", "id": 284}, {"t": "湘南わんダフルすくエア2027を追加", "id": 285}, {"t": "わんわんマルシェ in KOBEメリケンパークを追加", "id": 286}]}, {"d": "2026-12-12", "items": [{"t": "新春ドッグ2027を追加", "id": 272}, {"t": "犬っこまつり2027を追加", "id": 273}, {"t": "Log-in LOVE PET FESTA -vol.28-を追加", "id": 274}, {"t": "Pekingese MEET UP 2027を追加", "id": 275}, {"t": "第14回 みのおわんわんモールを追加", "id": 276}, {"t": "Corgi Festival 2027 Springを追加", "id": 277}, {"t": "わんダフルフェス in 福井県産業会館を追加", "id": 278}, {"t": "わんダフルフェス in しいのき迎賓館を追加", "id": 279}, {"t": "わんダフルフェス in 国営越後丘陵公園を追加", "id": 280}, {"t": "Shiba Festival 2027 Springを追加", "id": 281}, {"t": "Boston Terrier Festival 2027 Springを追加", "id": 282}]}, {"d": "2026-12-11", "items": [{"t": "Pug MEET UP 2027を追加", "id": 267}, {"t": "Schnauzer MEET UP 2027を追加", "id": 268}, {"t": "Papillon MEET UP 2027を追加", "id": 269}, {"t": "Shetland Sheepdog MEET UP 2027を追加", "id": 270}, {"t": "Pomeranian MEET UP 2027を追加", "id": 271}]}, {"d": "2026-12-10", "items": [{"t": "新宿わん博 mini を追加", "id": 266}]}];
 function renderHot() {
   const today = new Date(); const t = today.getFullYear() + "-" + String(today.getMonth() + 1).padStart(2, "0") + "-" + String(today.getDate()).padStart(2, "0");
   const picks = HOT_IDS.map((id) => EVENTS.find((e) => e.id === id)).filter((ev) => ev && ev.e >= t);
@@ -1152,7 +1154,13 @@ function renderChangelog() {
   $("chgBody").innerHTML = CHANGELOG.map((g) => {
     const [y, m, d] = g.d.split("-");
     return '<div class="chg-date">' + y + "年" + Number(m) + "月" + Number(d) + '日</div>' +
-      g.items.map((it) => '<div class="chg-item">' + esc(it) + "</div>").join("");
+      g.items.map((it) => {
+        const t = typeof it === "string" ? it : it.t;
+        const id = typeof it === "string" ? null : it.id;
+        const key = id != null ? (dedupedEvents().idMap["e:" + id] || "e:" + id) : null;
+        const ok = key && findEv(key);
+        return '<div class="chg-item"' + (ok ? ' data-chg="' + key + '"' : "") + ">" + esc(t) + "</div>";
+      }).join("");
   }).join("") || '<div class="empty-box">まだ更新履歴がありません。</div>';
 }
 function setWentTab(which) {
@@ -1165,6 +1173,10 @@ function setWentTab(which) {
   $("wentSub").textContent = chg ? "イベントの追加・変更のお知らせ" : (wentEvents().length ? wentEvents().length + "件（新しい順）" : "");
   if (chg) renderChangelog(); else renderWentPage();
 }
+$("chgBody").addEventListener("click", (e) => {
+  const el = e.target.closest("[data-chg]");
+  if (el) openDetail(el.dataset.chg);
+});
 $("tabWent").addEventListener("click", () => setWentTab("went"));
 $("tabChg").addEventListener("click", () => setWentTab("chg"));
 $("wentOnlyBtn").addEventListener("click", () => { setWentTab("went"); $("wentPage").hidden = false; $("wentPage").scrollTop = 0; });
