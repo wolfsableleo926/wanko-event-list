@@ -770,9 +770,10 @@ function filtered(includePast) {
     if (q) {
       let hay = (ev.n + " " + ev.v + " " + ev.p + " " + (ev.c || "") + " " + (ev.b || "") + " " + (ev.d || "")).toLowerCase();
       for (const [en, ja] of SEARCH_ALIASES) if (hay.includes(en)) hay += " " + ja;
-      const qn = q.replace(/[ァ-ヶ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60));
-      const hayn = hay.replace(/[ァ-ヶ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60));
-      if (!hay.includes(q) && !hayn.includes(qn)) return false;
+      const kana = (x) => x.replace(/[ァ-ヶ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60));
+      const hayn = kana(hay);
+      const words = q.split(/[\s　]+/).filter(Boolean);
+      if (!words.every((w) => hay.includes(w) || hayn.includes(kana(w)))) return false;
     }
     return true;
   });
