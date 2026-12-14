@@ -1186,6 +1186,41 @@ $("tabWent").addEventListener("click", () => setWentTab("went"));
 $("tabChg").addEventListener("click", () => setWentTab("chg"));
 $("wentOnlyBtn").addEventListener("click", () => { setWentTab("went"); $("wentPage").hidden = false; $("wentPage").scrollTop = 0; });
 $("wentBack").addEventListener("click", () => { $("wentPage").hidden = true; });
+(function initWentSwipeBack() {
+  const page = $("wentPage");
+  let sx = null, sy = null, dx = 0, horiz = false;
+  page.addEventListener("touchstart", (e) => {
+    if (e.touches.length !== 1 || !$("detailVeil").hidden) { sx = null; return; }
+    sx = e.touches[0].clientX; sy = e.touches[0].clientY; dx = 0; horiz = false;
+    page.style.transition = "none";
+  }, { passive: true });
+  page.addEventListener("touchmove", (e) => {
+    if (sx == null) return;
+    const x = e.touches[0].clientX, y = e.touches[0].clientY;
+    dx = x - sx;
+    const dy = y - sy;
+    if (!horiz && dx > 12 && dx > Math.abs(dy) * 1.4) horiz = true;
+    if (horiz) {
+      e.preventDefault();
+      page.style.transform = "translateX(" + Math.max(0, dx) + "px)";
+    }
+  }, { passive: false });
+  function end() {
+    if (sx == null) return;
+    const close = horiz && dx > 90;
+    sx = null; horiz = false;
+    page.style.transition = "transform .25s ease";
+    if (close) {
+      page.style.transform = "translateX(100%)";
+      setTimeout(() => { page.hidden = true; page.style.transform = ""; page.style.transition = ""; }, 240);
+    } else {
+      page.style.transform = "";
+      setTimeout(() => { page.style.transition = ""; }, 260);
+    }
+  }
+  page.addEventListener("touchend", end);
+  page.addEventListener("touchcancel", end);
+})();
 $("wentBody").addEventListener("click", (e) => {
   const g = e.target.closest("[data-going]"); if (g) { toggleGoing(g.dataset.going); renderWentPage(); return; }
   const f = e.target.closest("[data-fav]"); if (f) { toggleFav(f.dataset.fav); renderWentPage(); return; }
