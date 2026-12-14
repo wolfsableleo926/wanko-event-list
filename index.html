@@ -225,6 +225,16 @@
       #mapBox { height: 46vh; min-height: 280px; border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; margin-top: 10px; }
       .map-note { font-size: 12.5px; color: var(--dim); margin-top: 6px; }
       .controls[hidden] { display: none; }
+      .search-wrap { position: relative; }
+      .search-wrap .search-in { padding-right: 38px; }
+      .search-clear { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); width: 28px; height: 28px; border-radius: 50%; border: 0; background: var(--surface-warm, #f3ead8); color: var(--dim); font-size: 14px; line-height: 1; display: flex; align-items: center; justify-content: center; }
+      .search-sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 45; background: var(--bg, #fbf9f3); border-radius: 18px 18px 0 0; box-shadow: 0 -6px 24px rgba(0,0,0,.25); max-height: 82vh; display: flex; flex-direction: column; transform: translateY(105%); transition: transform .32s cubic-bezier(.32,.72,.35,1); }
+      .search-sheet.open { transform: translateY(0); }
+      .search-sheet-head { display: flex; align-items: center; gap: 10px; padding: 14px 16px 8px; }
+      .search-sheet-head h2 { font-size: 16px; margin: 0; }
+      .search-sheet-head .sub { font-size: 12px; color: var(--dim); margin: 0; }
+      .search-sheet-close { margin-left: auto; width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--border); background: var(--surface); color: var(--text); font-size: 15px; flex: none; }
+      .search-sheet-body { overflow-y: auto; padding: 6px 14px calc(16px + env(safe-area-inset-bottom, 0px)); }
       .controls { margin-top: 16px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px; display: flex; flex-direction: column; gap: 12px; }
       .controls label.lbl { font-size: 13px; font-weight: 800; display: block; margin-bottom: 6px; }
       .search-in, select.sel, .form-in {
@@ -418,7 +428,10 @@
       <section class="controls" id="controlsBox" aria-label="絞り込みと並び替え" hidden>
         <div>
           <label class="lbl" for="searchIn">🔍 イベント名・会場・地域で探す</label>
-          <input class="search-in" id="searchIn" type="search" placeholder="例：ポメラニアン、横浜、マルシェ" autocomplete="off" />
+          <div class="search-wrap">
+            <input class="search-in" id="searchIn" type="text" placeholder="例：ポメラニアン、横浜、マルシェ" autocomplete="off" />
+            <button type="button" class="search-clear" id="searchClear" aria-label="検索文字を消す" hidden>✕</button>
+          </div>
         </div>
         <div>
           <span class="lbl">📍 現在地から探す</span>
@@ -497,6 +510,17 @@
         <p>「行く予定」「保存したイベント」は、あなたのブラウザの中だけに保存されます（他の人には見えません）。端末を変えたりブラウザのデータを消すと消えます。</p>
       </footer>
     </main>
+
+    <div class="search-sheet" id="searchSheet" aria-hidden="true">
+      <div class="search-sheet-head">
+        <div>
+          <h2 class="font-display" id="searchSheetTitle">検索結果</h2>
+          <p class="sub" id="searchSheetSub"></p>
+        </div>
+        <button type="button" class="search-sheet-close" id="searchSheetClose" aria-label="検索結果を閉じる">✕</button>
+      </div>
+      <div class="search-sheet-body" id="searchSheetBody"></div>
+    </div>
 
     <div class="went-page" id="wentPage" hidden>
       <div class="went-head">
@@ -723,19 +747,23 @@ function findEv(key) { return allEvents().find((e) => gid(e) === key) || store.g
 
 /* ---------------- filtering ---------------- */
 function evDist(ev) { if (!state.myLoc || ev.lat == null) return null; return haversine(state.myLoc.lat, state.myLoc.lng, ev.lat, ev.lng); }
+const SEARCH_ALIASES = [["sippo","しっぽ"],["festa","ふぇすた"],["festival","ふぇすてぃばる"],["dog","どっぐ"],["marche","まるしぇ"],["pet","ぺっと"],["pomeranian","ぽめらにあん"],["meet up","みーとあっぷ"],["meetup","みーとあっぷ"],["wan","わん"],["park","ぱーく"],["terrace","てらす"],["love","らぶ"],["expo","えきすぽ"],["fair","ふぇあ"],["market","まーけっと"],["camp","きゃんぷ"],["run","らん"],["cafe","かふぇ"],["garden","がーでん"],["beach","びーち"],["island","あいらんど"],["world","わーるど"],["day","でい"],["party","ぱーてぃ"],["school","すくーる"],["academy","あかでみー"],["club","くらぶ"],["village","びれっじ"],["town","たうん"],["city","してぃ"],["green","ぐりーん"],["happy","はっぴー"],["smile","すまいる"],["friend","ふれんど"],["family","ふぁみりー"],["kids","きっず"],["baby","べびー"],["star","すたー"],["sun","さん"],["moon","むーん"],["sea","しー"],["sky","すかい"],["forest","ふぉれすと"],["flower","ふらわー"],["sakura","さくら"],["christmas","くりすます"],["halloween","はろうぃん"],["winter","うぃんたー"],["spring","すぷりんぐ"],["summer","さまー"],["autumn","おーたむ"],["new year","にゅーいやー"]];
 function filtered(includePast) {
   const q = state.q.trim().toLowerCase();
   const t = todayStr();
-  let list = (state.regions.length || q ? allEvents() : []).filter((ev) => {
+  let list = (state.regions.length ? allEvents() : []).filter((ev) => {
     if (!includePast && ev.e < t && !state.favOnly && !state.goingOnly) return false;
-    if (!q && state.regions.length && !state.regions.includes(ev.r)) return false;
-    if (!q && state.pref && ev.p !== state.pref) return false;
+    if (state.regions.length && !state.regions.includes(ev.r)) return false;
+    if (state.pref && ev.p !== state.pref) return false;
     if (state.goingOnly && !isGoing(gid(ev))) return false;
     if (state.favOnly && !state.favs.has(gid(ev))) return false;
     if (state.radius && state.myLoc) { const d = evDist(ev); if (d == null || d > state.radius) return false; }
     if (q) {
-      const hay = (ev.n + " " + ev.v + " " + ev.p + " " + (ev.c || "") + " " + (ev.b || "") + " " + (ev.d || "")).toLowerCase();
-      if (!hay.includes(q)) return false;
+      let hay = (ev.n + " " + ev.v + " " + ev.p + " " + (ev.c || "") + " " + (ev.b || "") + " " + (ev.d || "")).toLowerCase();
+      for (const [en, ja] of SEARCH_ALIASES) if (hay.includes(en)) hay += " " + ja;
+      const qn = q.replace(/[ァ-ヶ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60));
+      const hayn = hay.replace(/[ァ-ヶ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60));
+      if (!hay.includes(q) && !hayn.includes(qn)) return false;
     }
     return true;
   });
@@ -1104,7 +1132,40 @@ function buildChips() {
 }
 $("regionChips").addEventListener("click", (e) => { const b = e.target.closest("[data-region]"); if (!b) return; const r = b.dataset.region; if (!r) state.regions = REGIONS.filter((x) => allEvents().some((e) => e.r === x)); else state.regions = state.regions.includes(r) ? state.regions.filter((x) => x !== r) : state.regions.concat(r); saveRegions(); buildChips(); refresh(); });
 $("prefSel").addEventListener("change", () => { state.pref = $("prefSel").value; refresh(); });
-$("searchIn").addEventListener("input", () => { state.q = $("searchIn").value; refresh(); });
+function renderSearchSheet() {
+  const q = state.q.trim();
+  const sheet = $("searchSheet");
+  if (!q) { sheet.classList.remove("open"); sheet.setAttribute("aria-hidden", "true"); return; }
+  const list = filtered();
+  $("searchSheetTitle").textContent = "「" + q + "」の検索結果";
+  $("searchSheetSub").textContent = list.length + "件（選んでいる地域の中）";
+  $("searchSheetBody").innerHTML = list.length ? list.map((ev) => cardHTML(ev)).join("") : '<div class="empty-box">見つかりませんでした。地域の選択や文字を変えてみてください。</div>';
+  sheet.classList.add("open");
+  sheet.setAttribute("aria-hidden", "false");
+}
+$("searchIn").addEventListener("input", () => {
+  state.q = $("searchIn").value;
+  $("searchClear").hidden = !state.q;
+  refresh();
+  renderSearchSheet();
+});
+$("searchClear").addEventListener("click", () => {
+  $("searchIn").value = "";
+  state.q = "";
+  $("searchClear").hidden = true;
+  refresh();
+  renderSearchSheet();
+  $("searchIn").focus();
+});
+$("searchSheetClose").addEventListener("click", () => {
+  $("searchSheet").classList.remove("open");
+  $("searchSheet").setAttribute("aria-hidden", "true");
+});
+$("searchSheetBody").addEventListener("click", (e) => {
+  const g = e.target.closest("[data-going]"); if (g) { toggleGoing(g.dataset.going); renderSearchSheet(); return; }
+  const f = e.target.closest("[data-fav]"); if (f) { toggleFav(f.dataset.fav); renderSearchSheet(); return; }
+  const card = e.target.closest("[data-card]"); if (card) openDetail(card.dataset.card);
+});
 $("sortSel").addEventListener("change", () => {
   state.sort = $("sortSel").value;
   $("listSortSel").value = state.sort;
@@ -1310,7 +1371,7 @@ function refresh() {
   const box = $("ptrBox"), spinner = $("ptrSpinner");
   let startY = null, pulling = false, dy = 0;
   const TH = 72;
-  function blocked() { return state.detailKey != null || state.mapOpen || !$("wentPage").hidden || [...document.querySelectorAll(".modal-veil")].some((v) => !v.hidden); }
+  function blocked() { return state.detailKey != null || state.mapOpen || !$("wentPage").hidden || $("searchSheet").classList.contains("open") || [...document.querySelectorAll(".modal-veil")].some((v) => !v.hidden); }
   document.addEventListener("touchstart", (e) => {
     if (blocked() || window.scrollY > 0 || e.touches.length !== 1) { startY = null; return; }
     startY = e.touches[0].clientY; dy = 0; pulling = false;
