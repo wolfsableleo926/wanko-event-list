@@ -225,7 +225,10 @@
       #mapBox { height: 46vh; min-height: 280px; border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; margin-top: 10px; }
       .map-note { font-size: 12.5px; color: var(--dim); margin-top: 6px; }
       .controls[hidden] { display: none; }
-      .search-wrap { position: relative; }
+      .search-row { display: flex; gap: 8px; }
+      .search-wrap { position: relative; flex: 1; }
+      .search-go { flex: none; border: 0; border-radius: 10px; background: var(--accent); color: #fff; font-weight: 800; font-size: 15px; padding: 0 20px; }
+      @media (prefers-color-scheme: dark) { .search-go { color: #14230e; } }
       .search-wrap .search-in { padding-right: 38px; }
       .search-clear { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); width: 28px; height: 28px; border-radius: 50%; border: 0; background: var(--surface-warm, #f3ead8); color: var(--dim); font-size: 14px; line-height: 1; display: flex; align-items: center; justify-content: center; }
       .search-sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 45; background: var(--bg, #fbf9f3); border-radius: 18px 18px 0 0; box-shadow: 0 -6px 24px rgba(0,0,0,.25); max-height: 82vh; display: flex; flex-direction: column; transform: translateY(105%); transition: transform .32s cubic-bezier(.32,.72,.35,1); }
@@ -428,9 +431,12 @@
       <section class="controls" id="controlsBox" aria-label="絞り込みと並び替え" hidden>
         <div>
           <label class="lbl" for="searchIn">🔍 イベント名・会場・地域で探す</label>
-          <div class="search-wrap">
-            <input class="search-in" id="searchIn" type="text" placeholder="例：ポメラニアン、横浜、マルシェ" autocomplete="off" />
-            <button type="button" class="search-clear" id="searchClear" aria-label="検索文字を消す" hidden>✕</button>
+          <div class="search-row">
+            <div class="search-wrap">
+              <input class="search-in" id="searchIn" type="text" enterkeyhint="search" placeholder="例：ポメラニアン、横浜、マルシェ" autocomplete="off" />
+              <button type="button" class="search-clear" id="searchClear" aria-label="検索文字を消す" hidden>✕</button>
+            </div>
+            <button type="button" class="search-go" id="searchGo">検索</button>
           </div>
         </div>
         <div>
@@ -1143,11 +1149,16 @@ function renderSearchSheet() {
   sheet.setAttribute("aria-hidden", "false");
 }
 $("searchIn").addEventListener("input", () => {
+  $("searchClear").hidden = !$("searchIn").value;
+});
+function runSearch() {
   state.q = $("searchIn").value;
-  $("searchClear").hidden = !state.q;
   refresh();
   renderSearchSheet();
-});
+  $("searchIn").blur();
+}
+$("searchGo").addEventListener("click", runSearch);
+$("searchIn").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); runSearch(); } });
 $("searchClear").addEventListener("click", () => {
   $("searchIn").value = "";
   state.q = "";
