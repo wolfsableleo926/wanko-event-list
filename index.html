@@ -659,6 +659,50 @@ function setGoingDates(key, dates) {
 function wentEvents() {
   const today = new Date(); const t = today.getFullYear() + "-" + String(today.getMonth() + 1).padStart(2, "0") + "-" + String(today.getDate()).padStart(2, "0");
   const snaps = store.get("wankoPub.went.v1", {});
+  const byKey = new Map();
+  for (const [key, ev] of Object.entries(snaps)) byKey.set(key, ev);
+  for (const ev of allEvents()) if (state.going[gid(ev)]) byKey.set(gid(ev), ev);
+  return [...byKey.entries()]
+    .filter(([key, ev]) => state.going[key] && state.going[key].some((d) => d < t))
+    .map(([, ev]) => ev)
+    .sort((a, b) => (a.s < b.s ? 1 : -1));
+}
+function goingSummary(ev) {
+  const sel = state.going[gid(ev)] || [];
+  if (!sel.length) return "";
+  const all = evDates(ev);
+  if (all.length > 1 && sel.length === all.length) return "全日程";
+  if (sel.length <= 3) return sel.map((dk) => { const d = parseD(dk); return (d.getMonth() + 1) + "/" + d.getDate(); }).join("・");
+  return sel.length + "日分";
+}
+const state = {
+  going: loadGoing(),
+  favs: new Set(store.get("wankoPub.favs.v1", [])),
+  myEvents: store.get("wankoPub.my.v1", []),
+  regions: (() => { const v = store.get("wankoPub.regions.v1", null); return Array.isArray(v) ? v : ["関東"]; })(), pref: "", q: "", goingOnly: false, favOnly: false,
+  sort: "date", myLoc: null, radius: 0, listShown: 10, wentOnly: false,
+  ym: null, selected: null, detailKey: null, mapOpen: false, mapMounted: false
+};
+function gid(ev) { return (ev.mine ? "m:" : "e:") + ev.id; }
+function isPastEv(ev) { const t = new Date(); const k = t.getFullYear() + "-" + String(t.getMonth() + 1).padStart(2, "0") + "-" + String(t.getDate()).padStart(2, "0"); return ev.e < k; }
+function todayStr() { const t = new Date(); return t.getFullYear() + "-" + String(t.getMonth() + 1).padStart(2, "0") + "-" + String(t.getDate()).padStart(2, "0"); }
+function hasPastGoing(ev) { const t = todayStr(); return (state.going[gid(ev)] || []).some((d) => d < t); }
+function hasFutureGoing(ev) { const t = todayStr(); return (state.going[gid(ev)] || []).some((d) => d >= t); }
+function goingBtnLabel(ev, g, long) {
+  if (isPastEv(ev)) return g ? "🎒 行った ✓" : (long ? "🎒 行った記録をつける" : "🎒 行った記録");
+  if (g && hasPastGoing(ev) && !hasFutureGoing(ev)) return "🎒 行った ✓";
+  return g ? "🎒 行く予定 ✓" : "🎒 行く";
+}
+function saveGoing() { store.set("wankoPub.going.v2", state.going); }
+function saveRegions() { store.set("wankoPub.regions.v1", state.regions); }
+function saveFavs() { store.set("wankoPub.favs.v1", [...state.favs]); }
+function saveMy() { store.set("wankoPub.my.v1", state.myEvents); }
+let _dedupCache = null;
+function dedupedEvents() {
+  if (_dedupCache) return _dedupCache;
+  const norm = (n) => (n || "").replace(/[\s　]/g, "").replace(/^['\u2019]/, "").toLowerCase();
+  const parent = EVENTS.map((_, i) => i);
+  const find = (x) => { while (parent[x] !== x) { parent[x] = parent[parent[x]]; x = parent[x]; } return x; };
   for (let a = 0; a < EVENTS.length; a++) for (let b = a + 1; b < EVENTS.length; b++) {
     const ea = EVENTS[a], eb = EVENTS[b];
     if (!(ea.s <= eb.e && eb.s <= ea.e)) continue;
