@@ -1127,7 +1127,6 @@ function buildChips() {
     .concat(REGIONS.filter((r) => counts[r]).map((r) => '<button type="button" class="fchip" data-region="' + r + '" aria-pressed="' + (state.regions.includes(r)) + '"><span class="dot" style="background:' + REGION_COLORS[r] + '"></span>' + r + " (" + counts[r] + ")</button>")).join("");
   const prefs = [...new Set(allEvents().map((e) => e.p))].sort((a, b) => PREFS.indexOf(a) - PREFS.indexOf(b));
   $("prefSel").innerHTML = '<option value="">すべての都道府県</option>' + prefs.map((p) => '<option value="' + p + '"' + (state.pref === p ? " selected" : "") + ">" + p + "</option>").join("");
-  $("fPref").innerHTML = PREFS.map((p) => "<option>" + p + "</option>").join("");
   renderLegend(counts);
 }
 $("regionChips").addEventListener("click", (e) => { const b = e.target.closest("[data-region]"); if (!b) return; const r = b.dataset.region; if (!r) state.regions = REGIONS.filter((x) => allEvents().some((e) => e.r === x)); else state.regions = state.regions.includes(r) ? state.regions.filter((x) => x !== r) : state.regions.concat(r); saveRegions(); buildChips(); refresh(); });
