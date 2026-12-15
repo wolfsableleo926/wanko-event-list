@@ -238,7 +238,7 @@
       .search-sheet-head h2 { font-size: 16px; margin: 0; }
       .search-sheet-head .sub { font-size: 12px; color: var(--dim); margin: 0; }
       .search-sheet-close { margin-left: auto; width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--border); background: var(--surface); color: var(--text); font-size: 15px; flex: none; }
-      .search-sheet-body { overflow-y: auto; padding: 6px 14px calc(16px + env(safe-area-inset-bottom, 0px)); }
+      .search-sheet-body { overflow-y: auto; overscroll-behavior: contain; padding: 6px 14px calc(16px + env(safe-area-inset-bottom, 0px)); }
       .controls { margin-top: 16px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px; display: flex; flex-direction: column; gap: 12px; }
       .controls label.lbl { font-size: 13px; font-weight: 800; display: block; margin-bottom: 6px; }
       .search-in, select.sel, .form-in {
@@ -1348,8 +1348,9 @@ function refresh() {
 /* モーダル表示中は背景を固定し、下にスワイプで閉じられるようにする */
 (function initModalBehavior() {
   const veils = ["detailVeil", "addVeil", "goingVeil"].map($).filter(Boolean);
+  const searchSheet = $("searchSheet");
   let lockedY = null;
-  function anyOpen() { return veils.some((v) => !v.hidden); }
+  function anyOpen() { return veils.some((v) => !v.hidden) || (searchSheet && searchSheet.classList.contains("open")); }
   function syncLock() {
     if (anyOpen() && lockedY == null) {
       lockedY = window.scrollY;
@@ -1365,6 +1366,7 @@ function refresh() {
   }
   const mo = new MutationObserver(syncLock);
   veils.forEach((v) => mo.observe(v, { attributes: true, attributeFilter: ["hidden"] }));
+  if (searchSheet) mo.observe(searchSheet, { attributes: true, attributeFilter: ["class"] });
   document.querySelectorAll(".modal").forEach((modal) => {
     let startY = null, dy = 0, dragging = false;
     modal.addEventListener("touchstart", (e) => {
