@@ -1435,7 +1435,7 @@ function refresh() {
       box.classList.add("spinning");
       box.style.opacity = "1";
       box.style.transform = "translate(-50%, 14px)";
-      setTimeout(() => { location.href = location.pathname + "?v=" + Date.now(); }, 380);
+      setTimeout(() => { location.replace(location.pathname + "?v=" + Date.now()); }, 380);
     } else {
       box.style.opacity = "0";
       box.style.transform = "translate(-50%, -60px)";
