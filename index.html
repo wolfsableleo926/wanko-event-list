@@ -1031,6 +1031,10 @@ $("goingVeil").addEventListener("click", (e) => { if (e.target === $("goingVeil"
 function toggleFav(key) { state.favs.has(key) ? state.favs.delete(key) : state.favs.add(key); saveFavs(); refresh(); if (!$("detailVeil").hidden && state.detailKey === key) openDetail(key); }
 
 /* ---------------- detail modal ---------------- */
+function closeDetail() {
+  $("detailVeil").hidden = true;
+  state.detailKey = null;
+}
 function openDetail(key) {
   const ev = findEv(key); if (!ev) return;
   state.detailKey = key;
@@ -1068,11 +1072,11 @@ function openDetail(key) {
   if (del) del.addEventListener("click", () => {
     state.myEvents = state.myEvents.filter((e) => gid(e) !== key);
     delete state.going[key]; state.favs.delete(key); saveMy(); saveGoing(); saveFavs();
-    $("detailVeil").hidden = true; refresh();
+    closeDetail(); refresh();
   });
 }
-$("detailClose").addEventListener("click", () => { $("detailVeil").hidden = true; });
-$("detailVeil").addEventListener("click", (e) => { if (e.target === $("detailVeil")) $("detailVeil").hidden = true; });
+$("detailClose").addEventListener("click", closeDetail);
+$("detailVeil").addEventListener("click", (e) => { if (e.target === $("detailVeil")) closeDetail(); });
 
 /* ---------------- map (Meta control, behind the button) ---------------- */
 $("mapToggle").addEventListener("click", () => {
@@ -1393,6 +1397,7 @@ function refresh() {
         setTimeout(() => {
           const veil = modal.closest(".modal-veil");
           if (veil) veil.hidden = true;
+          if (veil && veil.id === "detailVeil") state.detailKey = null;
           modal.style.transform = ""; modal.style.transition = "";
         }, 180);
       } else {
@@ -1410,7 +1415,7 @@ function refresh() {
   const box = $("ptrBox"), spinner = $("ptrSpinner");
   let startY = null, pulling = false, dy = 0;
   const TH = 72;
-  function blocked() { return state.detailKey != null || state.mapOpen || !$("wentPage").hidden || $("searchSheet").classList.contains("open") || [...document.querySelectorAll(".modal-veil")].some((v) => !v.hidden); }
+  function blocked() { return !$("detailVeil").hidden || state.mapOpen || !$("wentPage").hidden || $("searchSheet").classList.contains("open") || [...document.querySelectorAll(".modal-veil")].some((v) => !v.hidden); }
   document.addEventListener("touchstart", (e) => {
     if (blocked() || window.scrollY > 0 || e.touches.length !== 1) { startY = null; return; }
     startY = e.touches[0].clientY; dy = 0; pulling = false;
