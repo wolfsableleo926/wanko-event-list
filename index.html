@@ -1110,7 +1110,7 @@ function mountMapNow() {
   try {
     if (!window.HatchMaps || !HatchMaps.isMetaMapSupported().supported) { fail(); return; }
     const places = list.map((ev) => ({ label: ev.v, venue: ev.v, address: ev.a || undefined, locality: ev.c || undefined, region: ev.p, country: "日本", lat: ev.lat, lng: ev.lng }));
-    const opts = { places, baseStyle: "light", onSelectPlace: (i) => { if (i != null && list[i]) openDetail(gid(list[i])); } };
+    const opts = { places, baseStyle: "light", locale: "ja_JP", onSelectPlace: (i) => { if (i != null && list[i]) openDetail(gid(list[i])); } };
     if (mapCenter) { opts.center = mapCenter; opts.zoom = 12; }
     if (list.length <= 40) opts.marker = (_p, i, sel) => '<div class="pin' + (sel ? " pin--on" : "") + '">' + (i + 1) + "</div>";
     HatchMaps.mountMap(box, Object.assign(opts, { clientId: "artifact_web", onFatalError: fail }));
